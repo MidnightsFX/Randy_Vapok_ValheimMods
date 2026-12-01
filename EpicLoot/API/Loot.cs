@@ -1,3 +1,4 @@
+using EpicLoot.GatedItemType;
 using EpicLoot.LegendarySystem;
 using JetBrains.Annotations;
 using Newtonsoft.Json;
@@ -300,6 +301,155 @@ public static partial class API
             OnError?.Invoke($"Failed to update loot tables passed in through external plugin: {ex.Message}");
             return false;
         }
+    }
+
+    private const int MaxLootTableRolls = 50;
+
+    /// <summary>
+    /// Rolls one of Epic Loot's loot tables the way a kill of that creature would, gated by the local player's
+    /// progress, and returns the loot without placing it anywhere.
+    /// </summary>
+    /// <param name="requestJson">JSON <c>{ Table, Level, Luck, Rolls, BonusRolls, NoItems, NoShards,
+    /// NoUnidentified, NoMaterials }</c>; see docs/API.md for what each field does.</param>
+    /// <param name="position">Where the loot drops: it sets the luck when the request has none, Prosperity, and
+    /// the biome a shardstone or unidentified item is drawn from. A separate parameter because Unity's
+    /// <c>Vector3</c> does not survive JSON.</param>
+    /// <param name="error">Receives why nothing was rolled; unchanged on success.</param>
+    /// <returns>The loot, in no inventory yet, and empty when the roll gave nothing; null when refused.</returns>
+    [PublicAPI]
+    public static List<ItemDrop.ItemData> RollLootTable(string requestJson, Vector3 position, ref string error)
+    {
+        if (!TryReadLootTableRequest(requestJson, ref error, out LootTableRequest request,
+                out List<LootTable> tables, out LootRollOptions options))
+        {
+            return null;
+        }
+
+        try
+        {
+            using GradualUnlock.Scope bossDrop = GradualUnlock.ExemptIfBoss(request.Table);
+            return LootRoller.RollLootTable(tables, request.Level, request.Table, position, options);
+        }
+        catch (Exception ex)
+        {
+            EpicLoot.LogErrorForce($"[EpicLoot.API] RollLootTable failed for {request.Table}: {ex}");
+            error = ex.Message;
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Rolls one of Epic Loot's loot tables as <see cref="RollLootTable"/> does and drops the loot at
+    /// <paramref name="position"/>, scattered the way a kill's drops are.
+    /// </summary>
+    /// <returns>The dropped objects, and empty when the roll gave nothing; null when refused.</returns>
+    [PublicAPI]
+    public static List<GameObject> DropLootTable(string requestJson, Vector3 position, ref string error)
+    {
+        if (!TryReadLootTableRequest(requestJson, ref error, out LootTableRequest request,
+                out List<LootTable> tables, out LootRollOptions options))
+        {
+            return null;
+        }
+
+        try
+        {
+            using GradualUnlock.Scope bossDrop = GradualUnlock.ExemptIfBoss(request.Table);
+            List<GameObject> loot = LootRoller.RollLootTableAndSpawnObjects(tables, request.Level, request.Table,
+                position, options);
+            EpicLootDropsHelper.DropItems(loot, position);
+            return loot;
+        }
+        catch (Exception ex)
+        {
+            EpicLoot.LogErrorForce($"[EpicLoot.API] DropLootTable failed for {request.Table}: {ex}");
+            error = ex.Message;
+            return null;
+        }
+    }
+
+    private static bool TryReadLootTableRequest(string requestJson, ref string error, out LootTableRequest request,
+        out List<LootTable> tables, out LootRollOptions options)
+    {
+        request = null;
+        tables = null;
+        options = null;
+
+        if (string.IsNullOrEmpty(requestJson))
+        {
+            error = "empty request";
+            return false;
+        }
+
+        try
+        {
+            request = JsonConvert.DeserializeObject<LootTableRequest>(requestJson);
+        }
+        catch (Exception ex)
+        {
+            error = $"could not parse the request: {ex.Message}";
+            return false;
+        }
+
+        if (request == null || string.IsNullOrEmpty(request.Table))
+        {
+            error = "the request names no Table";
+            return false;
+        }
+
+        if (ObjectDB.instance == null || ZNetScene.instance == null)
+        {
+            error = "no world is loaded";
+            return false;
+        }
+
+        // Gating reads this player's known recipes, crafted items, kills and boss keys. With no player every
+        // gated item would fall back, so a dedicated server must ask the rewarded player's client to roll.
+        if (Player.m_localPlayer == null)
+        {
+            error = "no local player: gating reads the local player's progress, so roll on that player's client";
+            return false;
+        }
+
+        tables = LootRoller.GetLootTable(request.Table);
+        if (tables.Count == 0)
+        {
+            error = $"no loot table named '{request.Table}'";
+            return false;
+        }
+
+        if (request.Level < 1)
+        {
+            error = "Level must be 1 or more";
+            return false;
+        }
+
+        if (request.Rolls < 1 || request.Rolls > MaxLootTableRolls)
+        {
+            error = $"Rolls must be from 1 to {MaxLootTableRolls}";
+            return false;
+        }
+
+        if (request.Luck.HasValue && (float.IsNaN(request.Luck.Value) || float.IsInfinity(request.Luck.Value)))
+        {
+            error = "Luck must be a finite number";
+            return false;
+        }
+
+        if (request.Blocked == LootResultKind.All)
+        {
+            error = "NoItems, NoShards, NoUnidentified and NoMaterials together leave nothing to roll";
+            return false;
+        }
+
+        options = new LootRollOptions
+        {
+            Luck = request.Luck,
+            Rolls = request.Rolls,
+            BonusRolls = request.BonusRolls,
+            Blocked = request.Blocked
+        };
+        return true;
     }
 
     private static readonly List<LootTable> ExternalLootTables = new();

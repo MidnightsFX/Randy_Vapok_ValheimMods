@@ -22,13 +22,22 @@ public static partial class TerminalManager
     private const string ApiDebugId = "epicloot.debug";
 
     private static readonly List<string> ApiSubcommands =
-        ["version", "query", "providers", "events", "roll", "create", "tooltip", "tooltipoverride", "tooltipedit"];
+        ["version", "query", "providers", "events", "roll", "create", "table", "noloot", "tooltip", "tooltipoverride",
+         "tooltipedit"];
+
+    private static readonly List<string> ApiTableOptions =
+        ["level=", "luck=", "rolls=", "bonus", "drop", "noitems", "noshards", "nounidentified", "nomaterials"];
+
+    // magicapi noloot <prefab> filters, by prefab, so a second call removes the one the first added.
+    private static readonly Dictionary<string, Func<Character, bool>> ApiNoLootFilters = new();
 
     private static List<string> GetApiDiagnosticsOptions(string[] args)
     {
         return args.Length switch
         {
             2 => ApiSubcommands,
+            3 when args[1] == "table" || args[1] == "noloot" => LootRoller.LootTables.Keys.OrderBy(x => x).ToList(),
+            >= 4 when args[1] == "table" => ApiTableOptions,
             3 when args[1] == "tooltipoverride" || args[1] == "tooltipedit" => ["on", "off"],
             3 when args[1] == "create" => ["rune", .. GetValidMagicItemNames()],
             4 when args[1] == "create" => Enumerable.Range(0, Rarities.Count).Select(x => x.ToString()).ToList(),
@@ -66,6 +75,12 @@ public static partial class TerminalManager
             case "create":
                 ApiCreateItem(args);
                 break;
+            case "table":
+                ApiRollLootTable(args);
+                break;
+            case "noloot":
+                ApiToggleCreatureLoot(args);
+                break;
             case "tooltip":
                 ApiPrintTooltipData(args);
                 break;
@@ -82,6 +97,8 @@ public static partial class TerminalManager
                 Console.instance.Print("> magicapi events    - toggle a logging listener for change and loot events");
                 Console.instance.Print("> magicapi roll <rarity> - TryMakeMagicItem on the held item");
                 Console.instance.Print("> magicapi create <prefab|rune> <rarity> [Effect[=value] ...] [set=<SetID>] [unique=<LegendaryID>] - CreateMagicItem into your inventory");
+                Console.instance.Print("> magicapi table <table> [level=N] [luck=F] [rolls=N] [bonus] [drop] [noitems] [noshards] [nounidentified] [nomaterials] - RollLootTable (or DropLootTable), results to the log");
+                Console.instance.Print("> magicapi noloot [prefab] - toggle Epic Loot drops for the nearest creature, or a filter for a prefab");
                 Console.instance.Print("> magicapi tooltip [details] - write the held item's tooltip data, and its text without Epic Loot, to the log");
                 Console.instance.Print("> magicapi tooltipoverride on|off - claim the item tooltip as a test plugin");
                 Console.instance.Print("> magicapi tooltipedit on|off - a test tooltip editor (adds a line, drops the first effect)");
@@ -307,5 +324,158 @@ public static partial class TerminalManager
             ItemDrop.DropItem(item, item.m_stack, position, Quaternion.identity);
             Console.instance.Print("> Inventory full: dropped it at your feet.");
         }
+    }
+
+    // magicapi table <table> [level=N] [luck=F] [rolls=N] [bonus] [drop] [noitems] [noshards] [nounidentified]
+    // [nomaterials]: rolls through the JSON endpoints, the way a consumer would, and writes each result to the log.
+    private static void ApiRollLootTable(Terminal.ConsoleEventArgs args)
+    {
+        if (args.Length < 3)
+        {
+            Console.instance.Print("> Usage: magicapi table <table> [level=N] [luck=F] [rolls=N] [bonus] [drop] " +
+                "[noitems] [noshards] [nounidentified] [nomaterials]");
+            return;
+        }
+
+        Player player = Player.m_localPlayer;
+        if (player == null)
+        {
+            Console.instance.Print("> Enter a world with a player first.");
+            return;
+        }
+
+        LootTableRequest request = new LootTableRequest { Table = args[2] };
+        bool drop = false;
+        for (int index = 3; index < args.Length; index++)
+        {
+            string[] parts = args[index].Split(new[] { '=' }, 2);
+            string value = parts.Length > 1 ? parts[1] : null;
+            switch (parts[0].ToLowerInvariant())
+            {
+                case "level" when int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int level):
+                    request.Level = level;
+                    break;
+                case "rolls" when int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int rolls):
+                    request.Rolls = rolls;
+                    break;
+                case "luck" when float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float luck):
+                    request.Luck = luck;
+                    break;
+                case "bonus":
+                    request.BonusRolls = true;
+                    break;
+                case "drop":
+                    drop = true;
+                    break;
+                case "noitems":
+                    request.NoItems = true;
+                    break;
+                case "noshards":
+                    request.NoShards = true;
+                    break;
+                case "nounidentified":
+                    request.NoUnidentified = true;
+                    break;
+                case "nomaterials":
+                    request.NoMaterials = true;
+                    break;
+                default:
+                    Console.instance.Print($"> Unknown option '{args[index]}'. Numbers use a period for decimals.");
+                    return;
+            }
+        }
+
+        string json = JsonConvert.SerializeObject(request, new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
+        Vector3 position = player.transform.position + player.transform.forward * 2f + Vector3.up;
+        string error = null;
+        List<ItemDrop.ItemData> items = drop
+            ? API.DropLootTable(json, position, ref error)?
+                .Select(x => x != null && x.TryGetComponent(out ItemDrop itemDrop) ? itemDrop.m_itemData : null)
+                .Where(x => x != null)
+                .ToList()
+            : API.RollLootTable(json, position, ref error);
+
+        string endpoint = drop ? "DropLootTable" : "RollLootTable";
+        if (items == null)
+        {
+            EpicLoot.LogForce($"[magicapi] {endpoint}({json}) refused: {error}");
+            Console.instance.Print($"> {endpoint} refused: {error}");
+            return;
+        }
+
+        EpicLoot.LogForce($"[magicapi] {endpoint}({json}): {items.Count} result(s)");
+        Console.instance.Print($"> {endpoint}: {items.Count} result(s), listed in the BepInEx log");
+        foreach (ItemDrop.ItemData item in items)
+        {
+            MagicItem magicItem = item.GetMagicItem();
+            string magic = magicItem == null ? ""
+                : magicItem.IsUnidentified ? $" {magicItem.Rarity} unidentified"
+                : $" {magicItem.Rarity} [{string.Join(", ", magicItem.Effects.Select(x => x.EffectType))}]";
+            EpicLoot.LogForce($"[magicapi]   {(item.m_dropPrefab != null ? item.m_dropPrefab.name : item.m_shared.m_name)} " +
+                $"x{item.m_stack}{magic}");
+        }
+    }
+
+    // magicapi noloot [prefab]: with no prefab, toggles the flag on the nearest creature within 10 m; with one, adds
+    // or removes a filter that stops Epic Loot adding loot to that prefab.
+    private static void ApiToggleCreatureLoot(Terminal.ConsoleEventArgs args)
+    {
+        if (args.Length >= 3)
+        {
+            string prefab = args[2];
+            if (ApiNoLootFilters.TryGetValue(prefab, out Func<Character, bool> existing))
+            {
+                API.RemoveCreatureLootFilter(existing);
+                ApiNoLootFilters.Remove(prefab);
+                EpicLoot.LogForce($"[magicapi] Creature loot filter for {prefab} removed");
+                Console.instance.Print($"> Filter removed: Epic Loot drops are back on for {prefab}.");
+                return;
+            }
+
+            Func<Character, bool> filter = character => EpicLoot.GetCharacterCleanName(character) != prefab;
+            API.AddCreatureLootFilter(filter);
+            ApiNoLootFilters[prefab] = filter;
+            EpicLoot.LogForce($"[magicapi] Creature loot filter for {prefab} added");
+            Console.instance.Print($"> Filter added: Epic Loot adds no loot to {prefab}.");
+            return;
+        }
+
+        Player player = Player.m_localPlayer;
+        if (player == null)
+        {
+            Console.instance.Print("> Enter a world with a player first.");
+            return;
+        }
+
+        Character nearest = null;
+        float nearestDistance = 10f;
+        foreach (Character character in Character.GetAllCharacters())
+        {
+            if (character == null || character.IsPlayer())
+            {
+                continue;
+            }
+
+            float distance = Vector3.Distance(character.transform.position, player.transform.position);
+            if (distance <= nearestDistance)
+            {
+                nearest = character;
+                nearestDistance = distance;
+            }
+        }
+
+        if (nearest == null)
+        {
+            Console.instance.Print("> No creature within 10 m.");
+            return;
+        }
+
+        bool enabled = !API.IsCreatureLootEnabled(nearest);
+        bool written = API.SetCreatureLootEnabled(nearest, enabled);
+        string name = EpicLoot.GetCharacterCleanName(nearest);
+        EpicLoot.LogForce($"[magicapi] SetCreatureLootEnabled({name}, {enabled}) = {written}");
+        Console.instance.Print(written
+            ? $"> Epic Loot drops {(enabled ? "on" : "off")} for {name}."
+            : $"> Could not change {name}: see the BepInEx log.");
     }
 }

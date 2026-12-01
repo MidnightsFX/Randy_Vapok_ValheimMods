@@ -1,3 +1,14 @@
+**0.16.1**
+* Fixes a font warning in the log when the augment choices open.
+* Crafting with a spare copy of the item you have equipped now uses the spare.
+* The Hexen form now scales more heavily with damage from your weapon
+
+API:
+* Roll Epicloot tables and receive the result or drop it
+* Stop specific creatures from dropping Epicloot items
+* Other mods can run their own drop hooks for specific creatures
+
+
 **0.16.0**
 * Updated for Valheim 1.0.30
 * Performance improvements for many frequent actions

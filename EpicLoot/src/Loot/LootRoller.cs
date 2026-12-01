@@ -28,7 +28,9 @@ namespace EpicLoot
         Item,
         ShardStone,
         Unidentified,
-        Materials
+        Materials,
+        // An API roll blocked every kind this drop could come out as, so it drops nothing.
+        None
     }
 
     public static class LootRoller
@@ -326,15 +328,32 @@ namespace EpicLoot
             return RollLootTable(lootTable, level, objectName, dropPoint);
         }
 
+        internal static List<ItemDrop.ItemData> RollLootTable(List<LootTable> lootTables,
+            int level, string objectName, Vector3 dropPoint, LootRollOptions options)
+        {
+            var output = LootOutput.ForItems();
+            RollLootTableInternal(lootTables, level, objectName, dropPoint, output, options.BonusRolls, options);
+            return output.Items;
+        }
+
+        internal static List<GameObject> RollLootTableAndSpawnObjects(List<LootTable> lootTables,
+            int level, string objectName, Vector3 dropPoint, LootRollOptions options)
+        {
+            var output = LootOutput.ForObjects();
+            RollLootTableInternal(lootTables, level, objectName, dropPoint, output, options.BonusRolls, options);
+            return output.Objects;
+        }
+
         private static void RollLootTableInternal(IEnumerable<LootTable> lootTables,
-            int level, string objectName, Vector3 dropPoint, LootOutput output, bool allowBonusRolls)
+            int level, string objectName, Vector3 dropPoint, LootOutput output, bool allowBonusRolls,
+            LootRollOptions options = null)
         {
             var tables = lootTables.ToList();
 
             // Prosperity repeats the whole roll -- drop count, drop type and rarity all re-rolled -- exactly
             // as a second kill would. Cheat spawns and gambles asked for one specific result, and every
             // one of them sets CheatRollingItem, so AnyItemSpawnCheatsActive keeps them out.
-            var passes = 1;
+            var passes = options?.Rolls ?? 1;
             if (allowBonusRolls && !AnyItemSpawnCheatsActive())
             {
                 var bonusRolls = global::EpicLoot.Magic.MagicItemEffects.Prosperity.RollBonusRolls(dropPoint);
@@ -349,7 +368,7 @@ namespace EpicLoot
             {
                 foreach (var lootTable in tables)
                 {
-                    RollLootTableInternal(lootTable, level, objectName, dropPoint, output);
+                    RollLootTableInternal(lootTable, level, objectName, dropPoint, output, options);
                 }
             }
         }
@@ -648,7 +667,7 @@ namespace EpicLoot
         }
 
         private static void RollLootTableInternal(LootTable lootTable,
-            int level, string objectName, Vector3 dropPoint, LootOutput output)
+            int level, string objectName, Vector3 dropPoint, LootOutput output, LootRollOptions options = null)
         {
             if (lootTable == null || level <= 0 || string.IsNullOrEmpty(objectName))
             {
@@ -658,7 +677,8 @@ namespace EpicLoot
             // A third-party caller may hand a flat table straight in, past AddLootTable.
             LootTableMigration.Normalize(lootTable);
 
-            var luckFactor = GetLuckFactor(dropPoint);
+            var luckFactor = options?.Luck ?? GetLuckFactor(dropPoint);
+            var blocked = options?.Blocked ?? LootResultKind.None;
             var plan = PlanRoll(lootTable, level, objectName);
             if (plan.DropsAnchor == null)
             {
@@ -772,8 +792,14 @@ namespace EpicLoot
                 var isShardDrop = lootDrop.Item != null &&
                     lootDrop.Item.EndsWith(global::EpicLoot.ShardStones.Shards.ShardIndicator, StringComparison.Ordinal);
 
-                var dropType = SelectDropType(lootDrop, isShardDrop || IsKeptAsIsDrop(lootDrop), cheatsActive);
+                var keepAsIs = isShardDrop || IsKeptAsIsDrop(lootDrop);
+                var ownKind = blocked == LootResultKind.None ? LootResultKind.Items : GetOwnKind(lootDrop, isShardDrop);
+                var dropType = SelectDropType(lootDrop, keepAsIs, cheatsActive, ownKind, blocked);
                 EpicLoot.Log($"Drop type for {lootDrop.Item}: {dropType}");
+                if (dropType == LootDropType.None)
+                {
+                    continue;
+                }
 
                 var spawned = false;
                 switch (dropType)
@@ -792,7 +818,7 @@ namespace EpicLoot
                 // Every substitute category can still fail late — a missing prefab, a rarity with no
                 // sacrifice products — and each one warns before it does. Falling back to the item the
                 // loot table actually named is what keeps a failure from silently eating the drop.
-                if (!spawned)
+                if (!spawned && (blocked & ownKind) == 0)
                 {
                     SpawnNormalItem(lootDrop, objectName, dropPoint, luckFactor, output);
                 }
@@ -806,26 +832,41 @@ namespace EpicLoot
         // the drop's chance of becoming any of the others.
         // keepAsIs: the drop is a shard, a runestone, an enchanting material or a Brokkr's Gift, which stays
         // itself rather than becoming a biome shard or sacrifice materials.
-        private static LootDropType SelectDropType(LootDrop lootDrop, bool keepAsIs, bool cheatsActive)
+        // ownKind is what the drop is when it comes out as itself, and blocked the kinds an API roll refuses; a
+        // blocked category is left out like an ineligible one, and None means nothing allowed is left.
+        private static LootDropType SelectDropType(LootDrop lootDrop, bool keepAsIs, bool cheatsActive,
+            LootResultKind ownKind, LootResultKind blocked)
         {
+            var asItself = (blocked & ownKind) == 0 ? LootDropType.Item : LootDropType.None;
+
             // Item spawn cheats asked for a specific thing; never substitute anything for it.
             if (cheatsActive)
             {
-                return LootDropType.Item;
+                return asItself;
             }
 
             var candidates = new List<KeyValuePair<LootDropType, float>>();
-            AddDropTypeCandidate(candidates, LootDropType.Item, ELConfig.ItemDropRatio.Value);
+            if (asItself == LootDropType.Item)
+            {
+                AddDropTypeCandidate(candidates, LootDropType.Item, ELConfig.ItemDropRatio.Value);
+            }
 
             if (!keepAsIs)
             {
-                AddDropTypeCandidate(candidates, LootDropType.ShardStone, ELConfig.ShardStoneDropRatio.Value);
-                AddDropTypeCandidate(candidates, LootDropType.Materials, ELConfig.MaterialsDropRatio.Value);
+                if ((blocked & LootResultKind.Shards) == 0)
+                {
+                    AddDropTypeCandidate(candidates, LootDropType.ShardStone, ELConfig.ShardStoneDropRatio.Value);
+                }
+
+                if ((blocked & LootResultKind.Materials) == 0)
+                {
+                    AddDropTypeCandidate(candidates, LootDropType.Materials, ELConfig.MaterialsDropRatio.Value);
+                }
             }
 
             // Only equippable loot has an unidentified counterpart; materials and everything else stay as
             // they are. This is why the check lives here rather than inside TrySpawnUnidentified.
-            if (IsAllowedUnidentifiedDrop(lootDrop))
+            if ((blocked & LootResultKind.Unidentified) == 0 && IsAllowedUnidentifiedDrop(lootDrop))
             {
                 AddDropTypeCandidate(candidates, LootDropType.Unidentified, ELConfig.ItemsUnidentifiedDropRatio.Value);
             }
@@ -833,7 +874,7 @@ namespace EpicLoot
             // No category is possible, or every weight is zero: drop the item the loot table named.
             if (candidates.Count == 0)
             {
-                return LootDropType.Item;
+                return asItself;
             }
 
             _weightedDropTypeTable.Setup(candidates, x => x.Value);
@@ -866,6 +907,25 @@ namespace EpicLoot
             return itemDrop != null &&
                 (itemDrop.m_itemData.IsRunestone() || itemDrop.m_itemData.IsMagicCraftingMaterial() ||
                  itemDrop.m_itemData.IsShardSlotChisel());
+        }
+
+        private static LootResultKind GetOwnKind(LootDrop lootDrop, bool isShardDrop)
+        {
+            if (isShardDrop)
+            {
+                return LootResultKind.Shards;
+            }
+
+            if (lootDrop.Item.IsNullOrWhiteSpace() || ObjectDB.instance == null)
+            {
+                return LootResultKind.Items;
+            }
+
+            var prefab = ObjectDB.instance.GetItemPrefab(lootDrop.Item);
+            var itemDrop = prefab != null ? prefab.GetComponent<ItemDrop>() : null;
+            return itemDrop != null && itemDrop.m_itemData.IsMagicCraftingMaterial()
+                ? LootResultKind.Materials
+                : LootResultKind.Items;
         }
 
         // True when the drop names an equippable item, i.e. one an unidentified item could stand in for.

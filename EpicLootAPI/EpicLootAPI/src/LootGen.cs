@@ -1,9 +1,49 @@
 using JetBrains.Annotations;
 using Newtonsoft.Json;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace EpicLootAPI;
+
+/// <summary>
+/// What to roll with <see cref="EpicLoot.RollLootTable(LootTableRequest, Vector3, out string)"/> and
+/// <see cref="EpicLoot.DropLootTable(LootTableRequest, Vector3, out string)"/>. Mirrors Epic Loot's own request
+/// (EpicLoot/src/Loot/LootRollOptions.cs) field for field.
+/// </summary>
+[Serializable]
+[PublicAPI]
+public class LootTableRequest
+{
+    /// <summary>A loot table as loottables.json names it: a creature prefab ("Troll"), a template
+    /// ("Tier3Mob") or a chest ("TreasureMapChest_Meadows").</summary>
+    public string Table = "";
+
+    /// <summary>The creature level the roll is for: 1 has no stars, 2 is one star.</summary>
+    public int Level = 1;
+
+    /// <summary>A luck factor, as <see cref="EpicLoot.GetLuckFactor"/> returns; null uses the luck at the
+    /// position, from the world setting and nearby players' Luck.</summary>
+    public float? Luck;
+
+    /// <summary>How many times to roll the table, from 1 to 50.</summary>
+    public int Rolls = 1;
+
+    /// <summary>Also roll Prosperity's extra rolls for players near the position, as a kill does.</summary>
+    public bool BonusRolls;
+
+    /// <summary>No gear or other items the table picks (runestones and Brokkr's Gift included).</summary>
+    public bool NoItems;
+
+    /// <summary>No shardstones, whether the table names one or a drop would turn into one.</summary>
+    public bool NoShards;
+
+    /// <summary>No unidentified items.</summary>
+    public bool NoUnidentified;
+
+    /// <summary>No enchanting materials, whether the table names them or a drop would turn into them.</summary>
+    public bool NoMaterials;
+}
 
 /// <summary>
 /// Generating magic items and extending loot tables. The supported replacement for compiling against a
@@ -21,6 +61,12 @@ public static partial class EpicLoot
     private static readonly Method API_GetAvailableEffectTypes = new("GetAvailableEffectTypes");
     private static readonly Method API_AddLootTables = new("AddLootTables");
     private static readonly Method API_UpdateLootTables = new("UpdateLootTables");
+    private static readonly Method API_RollLootTable = new("RollLootTable");
+    private static readonly Method API_DropLootTable = new("DropLootTable");
+    private static readonly Method API_SetCreatureLootEnabled = new("SetCreatureLootEnabled");
+    private static readonly Method API_IsCreatureLootEnabled = new("IsCreatureLootEnabled");
+    private static readonly Method API_AddCreatureLootFilter = new("AddCreatureLootFilter", typeof(Func<Character, bool>));
+    private static readonly Method API_RemoveCreatureLootFilter = new("RemoveCreatureLootFilter", typeof(Func<Character, bool>));
 
     /// <summary>
     /// Rolls a magic item of the given rarity and stamps it onto <paramref name="item"/>, reproducing
@@ -181,5 +227,98 @@ public static partial class EpicLoot
         }
 
         return (bool)(API_UpdateLootTables.Invoke(key, json)[0] ?? false);
+    }
+
+    /// <summary>
+    /// Rolls one of Epic Loot's loot tables the way a kill would, gated by the local player's progress, and
+    /// returns the loot without placing it anywhere. Add it with <c>Inventory.AddItem(item)</c>. Needs a local
+    /// player, so a dedicated server asks the rewarded player's client to roll. Requires API 5.
+    /// </summary>
+    /// <param name="request">what to roll</param>
+    /// <param name="position">where the loot drops: the luck there when the request has none, Prosperity, and
+    /// the biome shardstones and unidentified items are drawn from</param>
+    /// <param name="error">why nothing was rolled, or "" on success</param>
+    /// <returns>The loot, empty when the roll gave nothing, or null when refused or Epic Loot is missing or
+    /// older than API 5.</returns>
+    [PublicAPI]
+    public static List<ItemDrop.ItemData>? RollLootTable(LootTableRequest request, Vector3 position, out string error)
+    {
+        return InvokeLootTableRoll<ItemDrop.ItemData>(API_RollLootTable, "RollLootTable", request, position, out error);
+    }
+
+    /// <summary>
+    /// Rolls a loot table as <see cref="RollLootTable"/> does and drops the loot at <paramref name="position"/>,
+    /// scattered the way a kill's drops are. Requires API 5.
+    /// </summary>
+    /// <returns>The dropped objects, empty when the roll gave nothing, or null when refused.</returns>
+    [PublicAPI]
+    public static List<GameObject>? DropLootTable(LootTableRequest request, Vector3 position, out string error)
+    {
+        return InvokeLootTableRoll<GameObject>(API_DropLootTable, "DropLootTable", request, position, out error);
+    }
+
+    private static List<T>? InvokeLootTableRoll<T>(Method method, string name, LootTableRequest request,
+        Vector3 position, out string error)
+    {
+        error = "";
+        if (request == null)
+        {
+            error = "no request";
+            return null;
+        }
+
+        string json = JsonConvert.SerializeObject(request, RequestJsonSettings);
+        object[] result = method.Invoke(json, position, "");
+        if (result[0] is List<T> loot)
+        {
+            return loot;
+        }
+
+        // Epic Loot fills in the reason; it stays empty only when the endpoint was never reached.
+        error = result[3] as string ?? "";
+        if (error.Length == 0)
+        {
+            error = $"Epic Loot is not loaded or has no {name} (API 5)";
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Turns Epic Loot's drops off (or back on) for one creature: its loot table roll, Prosperity, Lucky Loot,
+    /// Riches, Headhunter and the boss per-player copies. Stored on the creature, so it holds through saves and
+    /// owner changes. Call it where the creature was spawned, since only its owner can write it. Requires API 5.
+    /// </summary>
+    /// <returns>true if written</returns>
+    [PublicAPI]
+    public static bool SetCreatureLootEnabled(this Character character, bool enabled)
+    {
+        return (bool)(API_SetCreatureLootEnabled.Invoke(character, enabled)[0] ?? false);
+    }
+
+    /// <returns>false when <see cref="SetCreatureLootEnabled"/> turned this creature's Epic Loot drops off</returns>
+    [PublicAPI]
+    public static bool IsCreatureLootEnabled(this Character character)
+    {
+        return (bool)(API_IsCreatureLootEnabled.Invoke(character)[0] ?? true);
+    }
+
+    /// <summary>
+    /// Asked once each time a creature dies, on the machine that owns it, before Epic Loot rolls anything for it.
+    /// Return false to stop Epic Loot adding loot to that creature. Register it on every machine, since the
+    /// owner may be any of them. Requires API 5.
+    /// </summary>
+    /// <returns>true if added</returns>
+    [PublicAPI]
+    public static bool AddCreatureLootFilter(Func<Character, bool> filter)
+    {
+        return (bool)(API_AddCreatureLootFilter.Invoke(filter)[0] ?? false);
+    }
+
+    /// <returns>true if the filter was removed</returns>
+    [PublicAPI]
+    public static bool RemoveCreatureLootFilter(Func<Character, bool> filter)
+    {
+        return (bool)(API_RemoveCreatureLootFilter.Invoke(filter)[0] ?? false);
     }
 }

@@ -1,5 +1,6 @@
 ﻿using EpicLoot.MagicItemEffects.Shards;
 using EpicLoot.src.Magic.MagicItemEffects.Helpers;
+using EpicLoot.Transformation;
 using HarmonyLib;
 using UnityEngine;
 
@@ -45,7 +46,8 @@ public static class ModifyAttackCosts
         private static void GetAttackEitr_Postfix(Character character, ItemDrop.ItemData weapon, ref float __result)
         {
             // UseEitr takes ReduceEitrCost off this figure afterwards.
-            DoPostfix(character, weapon, MagicEffectType.ModifyAttackEitrUse, ReduceEitrCost.GetCostShare(character), ref __result);
+            DoPostfix(character, HexenForm.CostWeapon(character, weapon), MagicEffectType.ModifyAttackEitrUse,
+                ReduceEitrCost.GetCostShare(character), ref __result);
         }
     }
 

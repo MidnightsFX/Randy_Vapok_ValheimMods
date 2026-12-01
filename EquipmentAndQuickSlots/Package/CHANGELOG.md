@@ -1,3 +1,6 @@
+**3.2.2**
+* Fixes the log filling with font warnings while the inventory is open with a Better Archery quiver equipped.
+
 **3.2.1**
 * Works with Auga 1.4.1 and newer again.
 

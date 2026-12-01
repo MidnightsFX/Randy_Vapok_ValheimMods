@@ -483,7 +483,7 @@ namespace EquipmentAndQuickSlots {
 
             binding.gameObject.SetActive(true);
             text.enabled = true;
-            text.overflowMode = TextOverflowModes.Overflow;
+            text.overflowMode = slot.IsCustomSlot ? TextOverflowModes.Truncate : TextOverflowModes.Overflow;
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.text = slot.IsHotkeySlot ? slot.GetShortcutText() : slot.Name;
 
@@ -493,11 +493,13 @@ namespace EquipmentAndQuickSlots {
                 text.rectTransform.anchoredPosition = equipmentLabelPosition;
 
             // API slot names are arbitrary length: pin the label to the cell width, shrink to fit
-            // and ellipsize instead of spilling over the neighbouring cell.
+            // and cut off instead of spilling over the neighbouring cell. Truncate, not Ellipsis:
+            // since Valheim 1.0.30 (Unity 6000.0.85) TMP finds no ellipsis for these bold labels in
+            // the game's fonts, so it logs a warning and falls back to Truncate on every rebuild,
+            // and asking for Ellipsis again here every frame turned that into a flood.
             if (slot.IsCustomSlot) {
                 text.rectTransform.anchoredPosition = equipmentLabelPosition;
                 text.rectTransform.sizeDelta = new Vector2(elementSpace - 6f, text.rectTransform.sizeDelta.y);
-                text.overflowMode = TextOverflowModes.Ellipsis;
                 if (originalLabelFontSize > 0f) {
                     text.fontSizeMax = originalLabelFontSize;
                     text.fontSizeMin = Mathf.Min(10f, originalLabelFontSize);

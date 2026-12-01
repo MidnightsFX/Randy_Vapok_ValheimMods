@@ -38,7 +38,7 @@ Two consequences worth knowing before you write glue by hand:
 ## Versioning
 
 ```csharp
-API.ApiVersion            // const int, currently 4
+API.ApiVersion            // const int, currently 5
 API.GetApiVersion()       // same value, as a call
 API.GetPluginVersion()    // "0.13.0"
 API.GetPluginId()         // "randyknapp.mods.epicloot"
@@ -75,6 +75,8 @@ broken before.
 | `UniqueLegendaryHelper.TryGetLegendaryInfo` / `GetSetForLegendaryItem` | `GetLegendaryInfoJson`, `GetLegendaryIDs` |
 | `MagicItemComponent.SetMagicItem` | `ApplyMagicItemJson`, or `TryMakeMagicItem` |
 | Cloning a prefab, building a `MagicItem` and saving it onto the clone, or making `EtchedRunestone{Rarity}` by name | `CreateMagicItem` |
+| `LootRoller.RollLootTable` / `RollLootTableAndSpawnObjects` via a publicized DLL | `RollLootTable`, `DropLootTable` |
+| Patching `EpicLootDropsHelper.OnCharacterDeath` or the ragdoll loot patches to stop a creature's Epic Loot drops | `SetCreatureLootEnabled`, `AddCreatureLootFilter` |
 | `MagicItemEffectDefinitions.GetAvailableEffects` / `AllDefinitions` | `GetAvailableEffectTypes`, `GetAllMagicEffectTypes` |
 | Polling for "did this item change?" | `AddMagicItemChangedListener` |
 | Reflecting or patching `MagicTooltip`, `MagicItem.GetTooltip`, `GetSetTooltip`, or parsing `item.GetTooltip()` for Epic Loot's lines | `GetItemTooltipData` |
@@ -573,6 +575,96 @@ effectType, value)` and `CreateSetRune(rarity, setID, legendaryID)`.
 
 ---
 
+## Rolling a loot table (API 5)
+
+```csharp
+List<ItemDrop.ItemData> RollLootTable(string requestJson, Vector3 position, ref string error);
+List<GameObject>        DropLootTable(string requestJson, Vector3 position, ref string error);
+```
+
+Rolls one of Epic Loot's loot tables the way a kill of that creature would: the table's drop chances and star
+scaling for the level, rarity with luck, the drop-type mix (Item, Shard Stone, Unidentified and Materials drop
+ratios), and gating by the local player's progress. `RollLootTable` returns the loot in no inventory yet;
+`DropLootTable` drops it at `position`, scattered as a kill's drops are, and returns the objects. Both return
+null with the reason in `error` when refused, and an empty list when the roll legitimately gave nothing.
+
+```json
+{
+  "Table": "Tier4Mob",
+  "Level": 2,
+  "Luck": 0.25,
+  "Rolls": 1,
+  "BonusRolls": false,
+  "NoItems": false,
+  "NoShards": true,
+  "NoUnidentified": false,
+  "NoMaterials": false
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `Table` | A loot table as `loottables.json` names it: a creature prefab (`Troll`), a template (`Tier3Mob`) or a chest (`TreasureMapChest_Meadows`). |
+| `Level` | The creature level the roll is for: 1 has no stars, 2 is one star. Defaults to 1. |
+| `Luck` | A luck factor, as `GetLuckFactor` returns. Leave it out to use the luck at `position`: the world setting plus nearby players' Luck. |
+| `Rolls` | How many times to roll the table, 1 to 50. Defaults to 1. |
+| `BonusRolls` | Also roll Prosperity's extra rolls for players near `position`, as a kill does. Off by default. |
+| `NoItems` | No gear or other items the table picks. Runestones and Brokkr's Gift count as items. |
+| `NoShards` | No shardstones, whether the table names one itself or a drop would turn into one. |
+| `NoUnidentified` | No unidentified items. |
+| `NoMaterials` | No enchanting materials, whether the table names them itself or a drop would turn into them. |
+
+A blocked kind is left out of the drop-type mix, so a drop that could have become it becomes one of the allowed
+kinds instead. A drop that can only come out as a blocked kind (a shard the table names, with `NoShards`) drops
+nothing. Blocking all four is refused.
+
+`position` sets the luck when the request has none, Prosperity, the biome a shardstone or unidentified item is
+drawn from, and where `DropLootTable` drops. It is a separate parameter because Unity's `Vector3` does not
+survive JSON.
+
+**Gating reads the local player.** Which items may drop depends on that player's known recipes, crafted items,
+kills and the world's boss keys, as every drop does. A machine with no local player (a dedicated server) is
+refused, since every gated item would fall back: ask the rewarded player's client to roll. Rolling a boss's own
+table keeps its full tier under Progressive Gating, as the boss's kill does. Each magic item raises
+`OnLootGenerated` and a `LootRoll` change.
+
+Refused: unreadable JSON, a missing or unknown `Table`, `Level` below 1, `Rolls` out of range, a non-finite
+`Luck`, all four kinds blocked, no world loaded, no local player.
+
+The shim wraps them as `RollLootTable(LootTableRequest, Vector3, out string error)` and `DropLootTable(...)`.
+
+---
+
+## Creature loot (API 5)
+
+```csharp
+bool SetCreatureLootEnabled(Character character, bool enabled);
+bool IsCreatureLootEnabled(Character character);
+bool AddCreatureLootFilter(Func<Character, bool> filter);
+bool RemoveCreatureLootFilter(Func<Character, bool> filter);
+```
+
+Stops Epic Loot adding loot to a creature, decided before anything rolls. That covers everything Epic Loot adds
+to a death: its loot table roll and Prosperity's extra rolls, Lucky Loot (both its bonus magic rolls and the
+multiplied vanilla drops), Riches, Headhunter's extra trophy, the boss per-player trophies and keys, and the Fuling
+coin scale. The creature's vanilla drops stay as vanilla and other mods make them, and kills still count for
+bounties and Progressive Gating.
+
+`SetCreatureLootEnabled(creature, false)` marks one creature. It is stored on the creature's ZDO, so it holds
+through saves, reloads and owner changes. Only the creature's owner can write it, so call it where you spawned
+the creature; it returns false (and logs why) on any other machine. `IsCreatureLootEnabled` reads that mark.
+
+A filter is asked each time a creature dies, once per death, on the machine that owns it; return false to stop
+Epic Loot's drops for that creature. Any machine can own a creature, so register the filter on every machine. A
+filter that throws is logged once and counts as allowing the drops. Filters are not part of
+`IsCreatureLootEnabled`, since they only answer at death.
+
+```csharp
+API.AddCreatureLootFilter(creature => !MyArena.IsArenaSpawn(creature));
+```
+
+---
+
 ## Content registration
 
 The older half of the API — adding magic effects, abilities, uniques and sets, material conversions,
@@ -611,6 +703,9 @@ magicapi events      — toggle a logging listener for change and loot events
 magicapi roll <n>    — TryMakeMagicItem on the held item
 magicapi create <prefab|rune> <rarity> [Effect[=value] ...] [set=<SetID>] [unique=<LegendaryID>]
                      — CreateMagicItem into your inventory; an effect without =value is rolled
+magicapi table <table> [level=N] [luck=F] [rolls=N] [bonus] [drop] [noitems] [noshards] [nounidentified] [nomaterials]
+                     — RollLootTable (or DropLootTable in front of you); each result to the BepInEx log
+magicapi noloot [prefab]         — toggle Epic Loot drops for the nearest creature, or a filter for a prefab
 magicapi tooltip [details]        — the held item's tooltip data and its text without Epic Loot, to the BepInEx log
 magicapi tooltipoverride on|off   — claim the item tooltip as a test plugin
 magicapi tooltipedit on|off       — a test editor that adds a line and drops the first effect

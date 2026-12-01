@@ -51,7 +51,7 @@ namespace EpicLoot
 
         public static bool CanCharacterDropLoot(Character character)
         {
-            return character != null && !character.IsTamed();
+            return character != null && !character.IsTamed() && !CreatureLootGate.IsCancelled(character);
         }
 
         public static void OnCharacterDeath(string characterName, int level, Vector3 dropPoint)
@@ -231,7 +231,7 @@ namespace EpicLoot
         public static void Prefix(CharacterDrop __instance, out List<CharacterDrop.Drop> __state)
         {
             __state = null;
-            if (!IsBoss(__instance) || __instance.m_drops == null)
+            if (!IsBoss(__instance) || __instance.m_drops == null || CreatureLootGate.IsCancelled(__instance))
             {
                 return;
             }
@@ -252,7 +252,7 @@ namespace EpicLoot
         {
             RestoreOnePerPlayer(__state);
 
-            if (__result == null || !IsBoss(__instance))
+            if (__result == null || !IsBoss(__instance) || CreatureLootGate.IsCancelled(__instance))
             {
                 return;
             }

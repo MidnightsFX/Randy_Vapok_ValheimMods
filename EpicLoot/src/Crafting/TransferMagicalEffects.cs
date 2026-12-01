@@ -4,7 +4,6 @@ using HarmonyLib;
 using JetBrains.Annotations;
 using System.Collections.Generic;
 using System.Linq;
-using UnityEngine;
 
 namespace EpicLoot.Crafting;
 
@@ -12,9 +11,9 @@ public static class TransferMagicalEffects
 {
     private static bool IsDoCraft;
     private static ItemDrop.ItemData CraftedItem = null;
-    private static List<ItemDrop.ItemData> ConsumedMagicItems = new ();
+    private static readonly List<ItemDrop.ItemData> ConsumedMagicItems = new ();
 
-    private static void TransferMagicToCraftedItem(Player player)
+    private static void TransferMagicToCraftedItem()
     {
         if (!IsDoCraft || !ELConfig.TransferMagicItemToCrafts.Value || CraftedItem == null || ConsumedMagicItems.Count == 0) return;
 
@@ -134,18 +133,26 @@ public static class TransferMagicalEffects
     static class InventoryGuiDoCraftingPatch
     {
         [UsedImplicitly]
-        static void Prefix(InventoryGui __instance)
+        static void Prefix()
         {
             IsDoCraft = true;
         }
 
         [UsedImplicitly]
-        static void Postfix(InventoryGui __instance, Player player)
+        static void Postfix()
         {
-            TransferMagicToCraftedItem(player);
+            TransferMagicToCraftedItem();
+        }
+
+        // A finalizer, so a craft that throws cannot leave the flag set and have every later RemoveItem treated
+        // as a crafting cost.
+        [UsedImplicitly]
+        static System.Exception Finalizer(System.Exception __exception)
+        {
             IsDoCraft = false;
             CraftedItem = null;
-            ConsumedMagicItems = new List<ItemDrop.ItemData>();
+            ConsumedMagicItems.Clear();
+            return __exception;
         }
     }
 
@@ -164,38 +171,81 @@ public static class TransferMagicalEffects
         }
     }
 
+    private sealed class RemovalState
+    {
+        public Player Wearer;
+        public List<ItemDrop.ItemData> Order;
+        public readonly List<(ItemDrop.ItemData Item, int Stack)> Watched = new();
+    }
+
+    // Vanilla pays a cost from the first matching items in list order, worn or not, and never unequips what it
+    // took: a consumed weapon stays in the hand, still working, beside the crafted item that took its enchantments.
+    // So for the length of the call the player's worn copies go to the back of the list, and a worn copy taken
+    // anyway is unequipped, as vanilla does for the item being upgraded. What was consumed is read from the
+    // inventory afterwards rather than predicted, so a mod that changes which stacks are taken is followed too.
     [HarmonyPatch(typeof(Inventory), nameof(Inventory.RemoveItem), new[] { typeof(string), typeof(int), typeof(int), typeof(bool) })]
     static class InventoryRemoveItemPatch
     {
-        private static void CheckConsumedResource(ItemDrop.ItemData itemData)
+        [UsedImplicitly]
+        static void Prefix(Inventory __instance, string name, out RemovalState __state)
         {
-            if (!IsDoCraft) return;
-            
-            if (itemData.IsMagic())
-                ConsumedMagicItems.Add(itemData);
+            __state = null;
+            if (!IsDoCraft || __instance == null) return;
+
+            __state = new RemovalState();
+            var list = __instance.m_inventory;
+            var player = Player.m_localPlayer;
+            if (player != null && player.GetInventory() == __instance)
+            {
+                __state.Wearer = player;
+                if (list.Any(item => item.m_shared.m_name == name && IsWorn(player, item)))
+                {
+                    __state.Order = new List<ItemDrop.ItemData>(list);
+                    list.Clear();
+                    list.AddRange(__state.Order.Where(item => !IsWorn(player, item)));
+                    list.AddRange(__state.Order.Where(item => IsWorn(player, item)));
+                }
+            }
+
+            foreach (var item in list)
+            {
+                if (item.IsMagic() || (__state.Wearer != null && IsWorn(__state.Wearer, item)))
+                    __state.Watched.Add((item, item.m_stack));
+            }
         }
 
         [UsedImplicitly]
-        public static void Prefix(Inventory __instance, string name, int amount, int itemQuality, bool worldLevelBased)
+        static void Postfix(Inventory __instance, RemovalState __state)
         {
-            if (!IsDoCraft || __instance == null) return;
+            if (__state == null) return;
 
-            // Mirror vanilla's stack-decrement loop exactly, but record every item drawn from (not just
-            // the one that finishes the requirement) so multi-quantity requirements spread across several
-            // magic stacks carry over all of their effects.
-            foreach (var itemData in __instance.m_inventory)
+            var list = __instance.m_inventory;
+            if (__state.Order != null)
             {
-                if (itemData.m_shared.m_name == name
-                    && (itemQuality < 0 || itemData.m_quality == itemQuality)
-                    && (!worldLevelBased || itemData.m_worldLevel >= Game.m_worldLevel))
-                {
-                    var num = Mathf.Min(itemData.m_stack, amount);
-                    if (num <= 0) continue;
-                    amount -= num;
-                    CheckConsumedResource(itemData);
-                    if (amount <= 0) break;
-                }
+                var before = new HashSet<ItemDrop.ItemData>(__state.Order);
+                var after = new HashSet<ItemDrop.ItemData>(list);
+                var restored = __state.Order.Where(after.Contains).Concat(list.Where(item => !before.Contains(item))).ToList();
+                list.Clear();
+                list.AddRange(restored);
+            }
+
+            foreach (var (item, stack) in __state.Watched)
+            {
+                var gone = !list.Contains(item);
+                if (!gone && item.m_stack >= stack)
+                    continue;
+
+                if (item.IsMagic() && !ConsumedMagicItems.Contains(item))
+                    ConsumedMagicItems.Add(item);
+
+                if (gone && __state.Wearer != null && IsWorn(__state.Wearer, item))
+                    __state.Wearer.UnequipItem(item);
             }
         }
+
+        // A weapon stowed on the back (HideHandItems) counts as worn, and stays drawn there until UnequipItem
+        // clears it.
+        private static bool IsWorn(Humanoid wearer, ItemDrop.ItemData item) =>
+            wearer.IsItemEquiped(item) || item == wearer.m_hiddenLeftItem || item == wearer.m_hiddenRightItem;
     }
 }

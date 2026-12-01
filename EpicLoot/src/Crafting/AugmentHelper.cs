@@ -199,7 +199,9 @@ namespace EpicLoot.Crafting
             label.fontSize = 21;
             label.fontFeatures = new List<UnityEngine.TextCore.OTL_FeatureTag>(TMP_Settings.fontFeatures);
             label.margin = new Vector4(8, 2, 8, 2);
-            label.overflowMode = TextOverflowModes.Ellipsis;
+            // Not Ellipsis: since Valheim 1.0.30 (Unity 6000.0.85) TMP finds no ellipsis for bold text in the
+            // game's fonts, logs a warning and falls back to Truncate anyway.
+            label.overflowMode = TextOverflowModes.Truncate;
             label.raycastTarget = false;
             MagicTextShimmer.Ensure(label);
         }

@@ -9,6 +9,11 @@ namespace EpicLoot.Adventure
     {
         public static void Postfix(CharacterDrop __instance, ref List<KeyValuePair<GameObject, int>> __result)
         {
+            if (CreatureLootGate.IsCancelled(__instance))
+            {
+                return;
+            }
+
             for (var index = 0; index < __result.Count; index++)
             {
                 var dropEntry = __result[index];

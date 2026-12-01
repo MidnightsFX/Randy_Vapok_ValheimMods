@@ -68,6 +68,11 @@ namespace EpicLoot.MagicItemEffects
         [UsedImplicitly]
         private static void Postfix(CharacterDrop __instance, ref List<KeyValuePair<GameObject, int>> __result)
         {
+            if (CreatureLootGate.IsCancelled(__instance))
+            {
+                return;
+            }
+
             // Summed per death over the players near this creature: the drop list is built on the creature's owner,
             // which may have no local player, so each player's total is read off their ZDO.
             var playerList = new List<Player>();

@@ -7883,7 +7883,12 @@
       },
       "Config": {
         "Scale": 0.6,
-        "MinEitr": 10
+        "MinEitr": 10,
+        "WeaponDamage": 150,
+        "MinDamage": 50,
+        "MaxDamage": 300,
+        "AttackEitr": 15,
+        "AttackStamina": 5
       }
     },
     {

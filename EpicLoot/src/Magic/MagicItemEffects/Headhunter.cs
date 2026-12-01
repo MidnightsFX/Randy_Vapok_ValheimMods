@@ -45,7 +45,7 @@ namespace EpicLoot.Magic.MagicItemEffects
         {
             private static void Postfix(CharacterDrop __instance)
             {
-                if (__instance.m_character == null)
+                if (__instance.m_character == null || CreatureLootGate.IsCancelled(__instance))
                 {
                     return;
                 }

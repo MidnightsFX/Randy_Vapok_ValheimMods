@@ -214,6 +214,26 @@ MagicItem rolled = EpicLoot.RollMagicItem(ItemRarity.Rare, item, luck);
 item.ApplyMagicItem(rolled);
 ```
 
+Roll one of Epic Loot's own loot tables, gated by the local player's progress, and get the loot back or drop it
+where you like. Needs a local player, so roll on the rewarded player's client. Needs Epic Loot with API 5
+(`EpicLoot.HasEndpoint("RollLootTable")`).
+
+```c#
+var request = new LootTableRequest { Table = "Tier4Mob", Level = 2, Luck = 0.25f, NoShards = true };
+List<ItemDrop.ItemData>? loot = EpicLoot.RollLootTable(request, Player.m_localPlayer.transform.position, out string error);
+
+// Or drop it on the ground, scattered as a kill's drops are
+List<GameObject>? dropped = EpicLoot.DropLootTable(new LootTableRequest { Table = "Troll" }, chestPosition, out error);
+```
+
+Stop Epic Loot adding any loot to creatures you spawn, either one at a time where you spawn them, or with a filter
+registered on every machine and asked at each death. API 5.
+
+```c#
+spawned.GetComponent<Character>().SetCreatureLootEnabled(false);
+EpicLoot.AddCreatureLootFilter(creature => !MyArena.IsArenaSpawn(creature));
+```
+
 ### Creating items
 Make a new item carrying exactly the effects and set you choose, rather than a roll. Nothing is checked against
 the rules a roll follows, so any effect can go on any item. The item is in no inventory yet: add or drop it

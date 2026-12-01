@@ -62,6 +62,20 @@ public class HexenForm : MonoBehaviour
         return character != null && ActiveForms.TryGetValue(character, out form);
     }
 
+    // Her items are not equipped, so effect totals for them leave out the held weapon's own values. Attack Eitr Use
+    // measures that weapon instead, so the staff's own counts toward her Eitr cost; its other cost effects do not.
+    public static ItemDrop.ItemData CostWeapon(Character character, ItemDrop.ItemData weapon)
+    {
+        if (weapon == null || !TryGet(character, out var form) || !form.IsOwnItem(weapon)) return weapon;
+        return Hexen.HeldWeapon(form._player) ?? weapon;
+    }
+
+    private bool IsOwnItem(ItemDrop.ItemData item)
+    {
+        return item == _blast || item == _bolt || item == _dodgeLeft || item == _dodgeRight || item == _dodgeUp ||
+               item == _dodgeDown;
+    }
+
     private void Awake()
     {
         _player = GetComponent<Player>();
@@ -112,7 +126,7 @@ public class HexenForm : MonoBehaviour
     private float WantedScale()
     {
         var hasSet = _player.HasActiveMagicEffect(MagicEffectType.Hexen, out var drain);
-        _drainPerSecond = hasSet ? drain : Hexen.FallbackDrain;
+        _drainPerSecond = (hasSet ? drain : Hexen.FallbackDrain) * Hexen.FlightDrainShare(_player);
         if (DebugScale.HasValue) return DebugScale.Value;
         return hasSet ? Hexen.Scale : 0f;
     }
@@ -253,8 +267,9 @@ public class HexenForm : MonoBehaviour
     }
 
     // Her attack items leave m_skillType at its Swords default, which vanilla reads for skill gain, damage
-    // scaling, skill buffs and kill stats. ItemData.Clone shares m_shared with the prefab, so the copy gets
-    // its own before being retagged, and the witch herself is left untouched.
+    // scaling, skill buffs and kill stats. ItemData.Clone shares m_shared with the prefab, and the shallow
+    // SharedData copy still shares m_attack, so the copy gets its own of both before being retagged and costed,
+    // and the witch herself is left untouched.
     private static ItemDrop.ItemData WeaponFrom(Humanoid witch, string prefabName)
     {
         foreach (var go in witch.m_defaultItems)
@@ -264,12 +279,27 @@ public class HexenForm : MonoBehaviour
             if (drop == null) return null;
             var item = drop.m_itemData.Clone();
             item.m_shared = item.m_shared.Clone();
+            item.m_shared.m_attack = item.m_shared.m_attack.Clone();
             item.m_shared.m_skillType = Skills.SkillType.ElementalMagic;
             item.m_dropPrefab = go;
             return item;
         }
 
         return null;
+    }
+
+    // Measured against the weapon in hand at each attack. Her own items cost only stamina, so the blast and bolt are
+    // given an Eitr cost that follows the damage; the blinks keep hers.
+    private void ScaleAttack(ItemDrop.ItemData item)
+    {
+        var damageScale = Hexen.DamageScale(_player);
+        var damages = item.m_dropPrefab.GetComponent<ItemDrop>().m_itemData.m_shared.m_damages;
+        damages.Modify(damageScale);
+        item.m_shared.m_damages = damages;
+
+        if (item != _blast && item != _bolt) return;
+        item.m_shared.m_attack.m_attackEitr = Hexen.AttackEitr * Hexen.EitrCostScale(damageScale);
+        item.m_shared.m_attack.m_attackStamina = Hexen.AttackStamina;
     }
 
     // Her FootStep leaves m_feet unassigned, so the feet come from the armature's bone names instead.
@@ -335,6 +365,7 @@ public class HexenForm : MonoBehaviour
         {
             if (!TryGet(__instance, out var form)) return;
             form._forcedWeapon = form._queuedDodge ?? (secondaryAttack ? form._bolt : form._blast);
+            form.ScaleAttack(form._forcedWeapon);
             secondaryAttack = false;
         }
 

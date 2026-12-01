@@ -137,7 +137,7 @@ namespace EpicLoot.MagicItemEffects.Shards {
                 ClearStaleLatch();
 
                 if (__instance == null || __result == null || __instance.m_character == null ||
-                    __instance.m_character.IsTamed()) {
+                    __instance.m_character.IsTamed() || CreatureLootGate.IsCancelled(__instance)) {
                     return;
                 }
 

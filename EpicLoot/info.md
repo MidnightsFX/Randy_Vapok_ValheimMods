@@ -1,4 +1,4 @@
-# EpicLoot Data v0.16.0
+# EpicLoot Data v0.16.1
 
 *Author: RandyKnapp*
 *Source: [Github](https://github.com/RandyKnapp/ValheimMods/tree/main/EpicLoot)*
@@ -3331,7 +3331,7 @@ MagicItemEffects are parsed and added to `MagicItemEffectDefinitions` each time 
 
 > **Display Text:** Hexen: Jotun Witch form, {0:0.#} Eitr/s flight
 >
-> **Description:** Hexen: You wear the body of a Jotun Witch for as long as you wear the set. Your attacks become her magic blast and lightning bolt, and block or sneak with jump blinks you the way you move. Jump to take flight, holding jump or crouch to rise or sink. Flight drains {0:0.#} Eitr per second, needs {1:0} to take off, and when your Eitr runs dry you sink to the ground.
+> **Description:** Hexen: You wear the body of a Jotun Witch for as long as you wear the set. Your attacks become her magic blast and lightning bolt, and block or sneak with jump blinks you the way you move. They deal {2:0}% to {3:0}% of her damage, more the harder your weapon hits per cast. Each blast or bolt costs {5:0} stamina and about {4:0} Eitr, more with a stronger weapon and less with a weaker one. Jump to take flight, holding jump or crouch to rise or sink. Flight drains {0:0.#} Eitr per second, less with Attack Eitr Use reductions, needs {1:0} to take off, and when your Eitr runs dry you sink to the ground.
 >
 > |Rarity|Minimal|Balanced|Legendary|
 > |--|--|--|--|
@@ -3348,6 +3348,11 @@ MagicItemEffects are parsed and added to `MagicItemEffectDefinitions` each time 
 > |--|--|--|
 > |Witch Size (x her own)|`Scale`|0.6|
 > |Eitr Needed to Take Off|`MinEitr`|10|
+> |Weapon Damage per Cast for 100%|`WeaponDamage`|150|
+> |Least Damage (%)|`MinDamage`|50|
+> |Most Damage (%)|`MaxDamage`|300|
+> |Blast and Bolt Eitr Cost|`AttackEitr`|15|
+> |Blast and Bolt Stamina Cost|`AttackStamina`|5|
 >
 > ***Can't be rolled.*** *Can't be augmented, disenchanted or extracted to a rune.*
 

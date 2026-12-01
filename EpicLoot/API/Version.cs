@@ -21,9 +21,11 @@ public static partial class API
     ///     RegisterItemContainer / UnregisterItemContainer, IsShardSlotPress.
     /// 4 - Item creation: CreateMagicItem (an item or etched runestone with the given effects, unique or
     ///     set); the Create change reason.
+    /// 5 - Creature loot: SetCreatureLootEnabled / IsCreatureLootEnabled, Add/RemoveCreatureLootFilter. Loot
+    ///     tables: RollLootTable, DropLootTable.
     /// </remarks>
     [PublicAPI]
-    public const int ApiVersion = 4;
+    public const int ApiVersion = 5;
 
     /// <returns><see cref="ApiVersion"/>, as a call so reflection consumers can read it without
     /// resolving a const field (which would be inlined at their compile time, not ours).</returns>

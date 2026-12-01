@@ -499,7 +499,7 @@ Full-set look: tinted armor.
 | 2 | Eitr Regen +20% |
 | 3 | Interconnected: the skill of the weapon in your hands gains 20 / 25 / 30% of its partner skill's level (see [Interconnected](#interconnected)). |
 | 3 | Attack Eitr Use -20% |
-| 4 | Hexen: You wear the body of a Jotun Witch for as long as you wear the set. Your attacks become her magic blast and lightning bolt, and block or sneak with jump blinks you the way you move; all of them use and train Elemental Magic. Jump to take flight, holding jump or crouch to rise or sink. Flight drains 3 / 2.5 / 2 Eitr per second, needs 10 to take off, and when your Eitr runs dry you sink to the ground. |
+| 4 | Hexen: You wear the body of a Jotun Witch for as long as you wear the set. Your attacks become her magic blast and lightning bolt, and block or sneak with jump blinks you the way you move; all of them use and train Elemental Magic. They deal 50% to 300% of her damage, by how hard the staff in your hands hits per cast against her blast's 150: Staff of Embers about 165%, Dundr's twelve bolts 160 to 230%, Staff of Frost and Staff of Fracturing 50%. Each blast or bolt costs 5 stamina and 15 Eitr at full damage, from about 11 Eitr at the least to 23 at the most, less with Attack Eitr Use reductions, the staff's own included. Jump to take flight, holding jump or crouch to rise or sink. Flight drains 3 / 2.5 / 2 Eitr per second, less with Attack Eitr Use reductions, needs 10 to take off, and when your Eitr runs dry you sink to the ground. |
 
 ## Jotunn's Blood
 
