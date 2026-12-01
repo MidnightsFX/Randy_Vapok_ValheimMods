@@ -6,6 +6,6 @@
     "dependencies": [
         "denikson-BepInExPack_Valheim-5.4.2360",
         "ValheimModding-JsonDotNET-13.0.4",
-        "ValheimModding-Jotunn-2.30.2"
+        "ValheimModding-Jotunn-2.30.3"
     ]
 }
