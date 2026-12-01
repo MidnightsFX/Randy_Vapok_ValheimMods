@@ -5,6 +5,6 @@
   "description": "Give equipped items their own dedicated inventory slots, plus up to six hotkeyable quick slots.",
   "dependencies": [
     "denikson-BepInExPack_Valheim-5.4.2360",
-    "ValheimModding-Jotunn-2.30.2"
+    "ValheimModding-Jotunn-2.30.3"
   ]
 }
