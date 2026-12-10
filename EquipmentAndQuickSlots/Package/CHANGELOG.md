@@ -1,3 +1,6 @@
+**3.2.4**
+* The main hotbar now also hides huge stack sizes set by mods, following the same setting as the quick slot bar.
+
 **3.2.3**
 * The quick slot bar no longer shows huge stack sizes set by mods, and can be set to show only the item count.
 

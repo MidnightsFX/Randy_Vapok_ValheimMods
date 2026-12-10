@@ -1,5 +1,5 @@
 **0.16.2**
-* Normalizes sounds for the various loot drops, prevents excessive stacking of loot sounds for many drops
+* Normalizes sounds for the various loot drops, prevents excessive stacking of loot sounds for many drops happening at once
 * Adds a volume setting for drop sounds.
 
 **0.16.1**

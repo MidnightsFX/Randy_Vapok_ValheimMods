@@ -12,7 +12,7 @@ namespace EquipmentAndQuickSlots {
         public static ConfigEntry<TextAnchor> QuickSlotsAnchor;
         public static ConfigEntry<Vector2> QuickSlotsPosition;
         public static ConfigEntry<bool> ShowFavoriteMarks;
-        public static ConfigEntry<StackSizeDisplay> QuickSlotStackSize;
+        public static ConfigEntry<StackSizeDisplay> HotbarStackSize;
         public static ConfigEntry<bool> PreventStackAll;
         public static ConfigEntry<bool> PreventAutoPickup;
         public static ConfigEntry<bool> BackupEnabled;
@@ -108,9 +108,10 @@ namespace EquipmentAndQuickSlots {
             ShowFavoriteMarks = Config.Bind("Quick Slots", "Show favorite marks", true,
                 new ConfigDescription("When Item Favorite Framework is installed, items in the quick slots that you favorited or flagged as trash there show its star or trash mark on the quick slot bar.", null, new ConfigurationManagerAttributes { }));
             ShowFavoriteMarks.SettingChanged += (_, _) => HotkeyBarRefreshGate.Invalidate();
-            QuickSlotStackSize = Config.Bind("Quick Slots", "Show stack size", StackSizeDisplay.Auto,
-                new ConfigDescription("Whether the item counts on the quick slot bar include how many the stack can hold (5 / 20) or show the count alone (5). Auto shows the count alone for items that a stack size mod lets stack to 1000 or more, which no item in the game does, and both numbers for everything else.", null, new ConfigurationManagerAttributes { }));
-            QuickSlotStackSize.SettingChanged += (_, _) => QuickSlotsHotBar.RedrawItemCounts();
+            // 3.2.3 shipped this for the quick slot bar only; the key stays here so saved choices carry over.
+            HotbarStackSize = Config.Bind("Quick Slots", "Show stack size", StackSizeDisplay.Auto,
+                new ConfigDescription("Whether the item counts on the hotbar (keys 1-8) and the quick slot bar include how many the stack can hold (5 / 20) or show the count alone (5). Auto shows the count alone for items that a stack size mod lets stack to 1000 or more, which no item in the game does, and both numbers for everything else.", null, new ConfigurationManagerAttributes { }));
+            HotbarStackSize.SettingChanged += (_, _) => QuickSlotsHotBar.RedrawItemCounts();
 
             EquipmentPanelPosition = Config.Bind("Equipment Panel", "Equipment Panel Position", new Vector2(615f, 28f),
                 new ConfigDescription("Position of the equipment and quick slot panel, relative to the inventory grid. Drag the panel by its background in-game to move it (hold the drag key, or enable 'Equipment Panel Draggable').", null, new ConfigurationManagerAttributes { }));

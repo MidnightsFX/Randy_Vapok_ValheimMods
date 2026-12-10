@@ -224,7 +224,6 @@ namespace EquipmentAndQuickSlots {
                         text.text = slots[QuickSlotStartIndex + i].GetShortcutText();
                 }
 
-                ShowCountsWithoutStackSize(__instance);
                 ItemFavoritesCompat.UpdateQuickBarMarks(__instance);
             }
 
@@ -236,7 +235,7 @@ namespace EquipmentAndQuickSlots {
         private const int LargestVanillaStackSize = 999;
 
         private static bool ShowStackSize(ItemDrop.ItemData item) {
-            switch (ValConfig.QuickSlotStackSize.Value) {
+            switch (ValConfig.HotbarStackSize.Value) {
                 case StackSizeDisplay.Always:
                     return true;
                 case StackSizeDisplay.Never:
@@ -246,23 +245,35 @@ namespace EquipmentAndQuickSlots {
             }
         }
 
-        // Vanilla UpdateIcons rewrites "count / stack size" only when the count changes
-        // (m_stackText is the count it last drew), and this postfix follows every such rewrite.
+        // Only this mod's two bars: other mods' HotkeyBar clones may not map grid x to element.
         // The inventory grid's text can't be borrowed: the game refreshes the grid only while the
         // inventory is open.
-        private static void ShowCountsWithoutStackSize(HotkeyBar bar) {
-            foreach (ItemDrop.ItemData item in bar.m_items) {
-                int x = item.m_gridPos.x;
-                if (x < bar.m_elements.Count && item.m_shared.m_maxStackSize > 1 && !ShowStackSize(item))
-                    bar.m_elements[x].m_amount.text = item.m_stack.ToString();
+        [HarmonyPatch(typeof(HotkeyBar), nameof(HotkeyBar.UpdateIcons))]
+        private static class HotkeyBar_UpdateIcons_ItemCounts {
+            private static void Postfix(HotkeyBar __instance) {
+                if (!bars.Contains(__instance))
+                    return;
+
+                foreach (ItemDrop.ItemData item in __instance.m_items) {
+                    int x = item.m_gridPos.x;
+                    if (x >= __instance.m_elements.Count || item.m_shared.m_maxStackSize <= 1 || ShowStackSize(item))
+                        continue;
+
+                    // Vanilla writes "count / stack size" only when the count changes, so text
+                    // without the slash is already a bare count. Checking first keeps the vanilla
+                    // bar, which refreshes every frame while the quick bar is off, from allocating.
+                    TMP_Text amount = __instance.m_elements[x].m_amount;
+                    if (amount.text.IndexOf('/') >= 0)
+                        amount.text = item.m_stack.ToString();
+                }
             }
         }
 
         // Clearing m_stackText makes vanilla write its own text again, which a switch back to
         // showing the stack size needs.
         internal static void RedrawItemCounts() {
-            if (_quickBar != null) {
-                foreach (var element in _quickBar.m_elements)
+            foreach (HotkeyBar bar in bars) {
+                foreach (var element in bar.m_elements)
                     element.m_stackText = -1;
             }
 

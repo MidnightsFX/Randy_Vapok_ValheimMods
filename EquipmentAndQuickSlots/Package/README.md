@@ -63,10 +63,10 @@ copy `EquipmentAndQuickSlots.dll` into the `BepInEx/plugins` folder.
   items you favorited (or that sit in a favorited quick slot) and its trash mark on items you flagged
   as trash. Turn this off with `Quick Slots / Show favorite marks`. Its own borders already show on the
   slots in the equipment panel.
-* **Stack size mods** (such as Valheim.ItemInfiniteStack) work as they are. The quick slot bar shows
-  the count alone ("5", not "5 / 999999999") for any item that stacks to 1000 or more. Set
-  `Quick Slots / Show stack size` to `Never` for the count alone on every item, or `Always` for the
-  game's "5 / 20" everywhere.
+* **Stack size mods** (such as Valheim.ItemInfiniteStack) work as they are. The hotbar (keys 1-8) and
+  the quick slot bar show the count alone ("5", not "5 / 999999999") for any item that stacks to 1000
+  or more. Set `Quick Slots / Show stack size` to `Never` for the count alone on every item, or
+  `Always` for the game's "5 / 20" everywhere. The setting covers both bars.
 * Other slot mods — AzuExtendedPlayerInventory, ExtendedPlayerInventory, ExtraSlots, ComfyQuickSlots —
   are declared incompatible; BepInEx will not load this mod next to them.
 

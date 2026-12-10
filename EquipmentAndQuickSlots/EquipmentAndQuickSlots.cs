@@ -23,7 +23,7 @@ namespace EquipmentAndQuickSlots {
     [BepInIncompatibility("com.bruce.valheim.comfyquickslots")]
     public class EquipmentAndQuickSlots : BaseUnityPlugin {
         public const string PluginId = "randyknapp.mods.equipmentandquickslots";
-        public const string Version = "3.2.3";
+        public const string Version = "3.2.4";
 
         public static Sprite PaperdollMale;
         public static Sprite PaperdollFemale;
