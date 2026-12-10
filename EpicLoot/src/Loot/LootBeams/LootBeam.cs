@@ -14,6 +14,8 @@ namespace EpicLoot.LootBeams
         internal GameObject Beam;
         internal Color BeamColor;
         internal float DistanceSq;
+        // Until when a drop that has just fallen may still play its drop sound; 0 once it has had its chance.
+        internal float SoundDeadline;
 
         private void OnEnable()
         {

@@ -44352,6 +44352,11 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 3050631810032466659, guid: b7133242fe99f49428aeb746093dd185,
         type: 3}
+      propertyPath: m_Volume
+      value: 0.75
+      objectReference: {fileID: 0}
+    - target: {fileID: 3050631810032466659, guid: b7133242fe99f49428aeb746093dd185,
+        type: 3}
       propertyPath: m_audioClip
       value: 
       objectReference: {fileID: 8300000, guid: 357f0dda8e8b2424e9ce48723c20f652, type: 3}

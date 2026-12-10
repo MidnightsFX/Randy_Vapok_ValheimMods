@@ -1,3 +1,7 @@
+**0.16.2**
+* Normalizes sounds for the various loot drops, prevents excessive stacking of loot sounds for many drops
+* Adds a volume setting for drop sounds.
+
 **0.16.1**
 * Fixes a font warning in the log when the augment choices open.
 * Crafting with a spare copy of the item you have equipped now uses the spare.

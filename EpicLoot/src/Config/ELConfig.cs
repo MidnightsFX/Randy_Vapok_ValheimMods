@@ -180,6 +180,7 @@ internal class ELConfig {
     public static ConfigEntry<float> TemperPanelPositionX;
     public static ConfigEntry<float> TemperPanelPositionY;
     public static ConfigEntry<int> LootBeamLimit;
+    public static ConfigEntry<float> LootDropSoundVolume;
     public static ConfigEntry<KeyCode> TraderPanelDragKey;
     public static ConfigEntry<bool> ShowQuickConfigButton;
     public static ConfigEntry<bool> ShowAdvancedQuickConfigPages;
@@ -817,6 +818,10 @@ internal class ELConfig {
             "How many dropped magic items and enchanting materials show their glow at once; the ones nearest " +
             "the camera do. Each glow costs a little every frame, so with hundreds of drops on the ground a lower " +
             "limit keeps the game smooth. 0 shows none.", new AcceptableValueRange<int>(0, 500));
+        LootDropSoundVolume = BindClient(SectionInterface, "Loot Drop Sound Volume", 1.0f,
+            "Volume of the sound a magic item makes when it drops [0.0-1.0], on top of the game's own sound " +
+            "volume. Items dropping together play one sound, for the rarest of them. 0 = no drop sounds.",
+            new AcceptableValueRange<float>(0, 1));
         TraderPanelDragKey = BindClient(SectionInterface, "Trader Panel Drag Key", KeyCode.LeftAlt,
             "Hold this key to drag the adventure trader and tempering panels from anywhere on them, their " +
             "lists and buttons included. Without it the panels stay put, so clicking them never moves " +

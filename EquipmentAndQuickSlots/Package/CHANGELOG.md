@@ -1,3 +1,6 @@
+**3.2.3**
+* The quick slot bar no longer shows huge stack sizes set by mods, and can be set to show only the item count.
+
 **3.2.2**
 * Fixes the log filling with font warnings while the inventory is open with a Better Archery quiver equipped.
 

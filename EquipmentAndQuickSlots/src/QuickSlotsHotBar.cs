@@ -6,6 +6,12 @@ using UnityEngine;
 using static EquipmentAndQuickSlots.Slots;
 
 namespace EquipmentAndQuickSlots {
+    public enum StackSizeDisplay {
+        Auto,
+        Always,
+        Never,
+    }
+
     // The on-screen quick slot bar: a clone of the vanilla HotKeyBar whose items come from the
     // quick slot cells. One controller drives both bars as a single gamepad navigation strip
     // (JoyHotbarLeft/Right walks off the end of one bar into the other, JoyHotbarUse uses the
@@ -218,11 +224,49 @@ namespace EquipmentAndQuickSlots {
                         text.text = slots[QuickSlotStartIndex + i].GetShortcutText();
                 }
 
+                ShowCountsWithoutStackSize(__instance);
                 ItemFavoritesCompat.UpdateQuickBarMarks(__instance);
             }
 
             [HarmonyFinalizer]
             private static void Finalizer() => inCall = false;
+        }
+
+        // Coins, the largest vanilla stack, hold 999, so only a stack size mod goes past this.
+        private const int LargestVanillaStackSize = 999;
+
+        private static bool ShowStackSize(ItemDrop.ItemData item) {
+            switch (ValConfig.QuickSlotStackSize.Value) {
+                case StackSizeDisplay.Always:
+                    return true;
+                case StackSizeDisplay.Never:
+                    return false;
+                default:
+                    return item.m_shared.m_maxStackSize <= LargestVanillaStackSize;
+            }
+        }
+
+        // Vanilla UpdateIcons rewrites "count / stack size" only when the count changes
+        // (m_stackText is the count it last drew), and this postfix follows every such rewrite.
+        // The inventory grid's text can't be borrowed: the game refreshes the grid only while the
+        // inventory is open.
+        private static void ShowCountsWithoutStackSize(HotkeyBar bar) {
+            foreach (ItemDrop.ItemData item in bar.m_items) {
+                int x = item.m_gridPos.x;
+                if (x < bar.m_elements.Count && item.m_shared.m_maxStackSize > 1 && !ShowStackSize(item))
+                    bar.m_elements[x].m_amount.text = item.m_stack.ToString();
+            }
+        }
+
+        // Clearing m_stackText makes vanilla write its own text again, which a switch back to
+        // showing the stack size needs.
+        internal static void RedrawItemCounts() {
+            if (_quickBar != null) {
+                foreach (var element in _quickBar.m_elements)
+                    element.m_stackText = -1;
+            }
+
+            HotkeyBarRefreshGate.Invalidate();
         }
 
         [HarmonyPatch(typeof(Inventory), nameof(Inventory.GetBoundItems))]
