@@ -209,7 +209,7 @@ internal static class QuickConfigureTool {
         panelRoot.AddComponent<MainMenuGuard>();
         panelRoot.AddComponent<EscapeCloser>();
 
-        Transform panel = QuickConfigUi.FindChild(panelRoot.transform, "Panel") ?? panelRoot.transform;
+        Transform panel = QuickConfigUi.ScaledPanel(panelRoot);
         titleText = QuickConfigUi.TextAt(panel, "Title");
         statusText = QuickConfigUi.TextAt(panel, "Status");
         Transform pagesContainer = QuickConfigUi.FindChild(panel, "Pages") ?? panel;

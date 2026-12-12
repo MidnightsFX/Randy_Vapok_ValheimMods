@@ -458,6 +458,8 @@ namespace EpicLoot.MagicItemEffects
         private Light[] _lights;
         private float _bobPhase;
         private readonly Dictionary<ParticleSystem, float> _alphas = new Dictionary<ParticleSystem, float>();
+        // NonSerialized: Jotunn's mock reference fixer warns about a Dictionary keyed by a Unity object otherwise.
+        [System.NonSerialized]
         private readonly Dictionary<Material, float> _emissions = new Dictionary<Material, float>();
         private readonly HashSet<Material> _tintable = new HashSet<Material>();
         // Renderer.materials hands out copies that destroying the GameObject does not free.

@@ -15,6 +15,9 @@ namespace EpicLoot_UnityLib
         // rarity is set.
         private static readonly List<SetRarityColor> _instances = new List<SetRarityColor>();
 
+        // Unity never serializes a Dictionary, but Jotunn's mock reference fixer walks every field of a component on
+        // a fix-reference prefab and warns about a Dictionary keyed by a Unity object unless it is marked NonSerialized.
+        [System.NonSerialized]
         private readonly Dictionary<Graphic, Color> _defaultColors = new Dictionary<Graphic, Color>();
         private bool _awake;
 

@@ -1,5 +1,9 @@
-**1.2.0**
+**1.3.0**
+* Portal sounds now follow the game's volume settings.
 * Portal effects no longer render pink on macOS.
+* Edits to the config file are now picked up reliably on Linux servers.
+
+**1.2.0**
 * Portals now use the shared configurable-piece system. Each portal gains new server-synced settings that apply live, without a restart:
   * **Requires Workbench** / **Workbench** - whether a crafting station is needed at all, and which one.
   * **Piece Category** - which hammer build tab the portal appears in.

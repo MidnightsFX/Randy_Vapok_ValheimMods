@@ -1,3 +1,4 @@
+using Common;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -47,6 +48,17 @@ internal static class QuickConfigUi {
         rect.offsetMin = Vector2.zero;
         rect.offsetMax = Vector2.zero;
         rect.localScale = Vector3.one;
+    }
+
+    /// <summary>
+    /// The prefab's fixed-size Panel, drawn at the game's GUI scale. A prefab without one gives its root,
+    /// left unscaled: the root stretches over the screen and has to keep covering it.
+    /// </summary>
+    internal static Transform ScaledPanel(GameObject root) {
+        Transform panel = FindChild(root.transform, "Panel");
+        if (panel == null) { return root.transform; }
+        ConfigUI.ScaleWithGui(panel.gameObject);
+        return panel;
     }
 
     /// <summary>Runs every $token in the tree through the localizer, inactive objects included.</summary>

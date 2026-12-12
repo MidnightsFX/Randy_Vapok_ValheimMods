@@ -95,6 +95,9 @@ Overlays, instantiated by code under `GUIManager.CustomGUIFront`:
   an `Entry` template `Button` + `Text`), `Close` (`Button`).
 - `QuickConfigConfirm`: `Panel` → `Title`, `Body`, `Keep`, `Discard`, `SaveClose` (`Button`s).
 
+Each `Panel`, the shell's included, keeps a **fixed size** (centred anchors, laid out for 1080p): the code
+draws it at the game's GUI scale (`ConfigUI.ScaleWithGui`), which would push a stretched one off the screen.
+
 Shell `QuickConfigPanel` (root stretched full screen, carries vanilla `Localize`):
 `Overlay` (dim `Image`, blocks clicks) → `Panel` → `Title`, `Close`, `Pages` (empty container the page
 prefabs are instantiated into), `Status`, `Back`, `Reset`, `Save`, `Next`, `Finish`.

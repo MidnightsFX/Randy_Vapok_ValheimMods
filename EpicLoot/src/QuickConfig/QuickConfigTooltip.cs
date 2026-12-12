@@ -1,6 +1,8 @@
 using BepInEx.Configuration;
 using Common;
+using EpicLoot.Compendium;
 using Jotunn.Managers;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -17,12 +19,12 @@ namespace EpicLoot.QuickConfig;
 // same line an admin reads in the .cfg), or a hand-written string for the JSON-backed rows, so the
 // panel and the files cannot drift apart.
 internal static class QuickConfigTooltip {
-    private const float MaxWidth = 360f;
     private const float Padding = 10f;
+    private const float MaxTextWidth = 340f;
     private const float CursorGap = 18f;
 
     private static GameObject root;
-    private static Text label;
+    private static TMP_Text label;
     private static RectTransform rect;
     private static TooltipTarget active;
 
@@ -107,20 +109,27 @@ internal static class QuickConfigTooltip {
         // and the two would flicker against each other.
         background.raycastTarget = false;
 
-        label = ConfigUI.AddText(root.transform, Padding, Padding, MaxWidth - 2 * Padding, 20f, "", 14,
-            TextAnchor.UpperLeft, GUIManager.Instance.ValheimBeige);
+        // TextMeshPro, not the kit's legacy Text: that one is drawn for its canvas's scale, which is 1 in a
+        // world, so it blurs once the box is scaled up.
+        label = ConfigUI.NewRect("Text", root.transform, Padding, Padding, MaxTextWidth, 20f).AddComponent<TextMeshProUGUI>();
+        MagicFontManager.Apply(label, MagicFontManager.TMP_FontOptions.AveriaSansLibreOutline);
+        label.fontSize = 14f;
+        label.color = GUIManager.Instance.ValheimBeige;
+        label.alignment = TextAlignmentOptions.TopLeft;
+        label.textWrappingMode = TextWrappingModes.Normal;
         label.raycastTarget = false;
 
         root.AddComponent<TooltipFollower>();
+        ConfigUI.ScaleWithGui(root);
         root.SetActive(false);
     }
 
     private static void Layout() {
-        float width = Mathf.Min(MaxWidth - 2 * Padding, label.preferredWidth);
-        label.rectTransform.sizeDelta = new Vector2(width, 20f);
-        float height = label.preferredHeight;
-        label.rectTransform.sizeDelta = new Vector2(width, height);
-        rect.sizeDelta = new Vector2(width + 2 * Padding, height + 2 * Padding);
+        Vector2 size = label.GetPreferredValues(label.text, MaxTextWidth, 0f);
+        // Rounded up: a box exactly as wide as a line can wrap its last word.
+        size = new Vector2(Mathf.Min(MaxTextWidth, Mathf.Ceil(size.x)), Mathf.Ceil(size.y));
+        label.rectTransform.sizeDelta = size;
+        rect.sizeDelta = size + new Vector2(2 * Padding, 2 * Padding);
     }
 
     // Follows the cursor, kept inside the parent canvas so a row near an edge does not push its
@@ -136,14 +145,18 @@ internal static class QuickConfigTooltip {
             return;
         }
 
-        Vector2 size = rect.sizeDelta;
+        // ConfigUIScaler scales the box within its parent, so its size and the gap are converted to the
+        // parent's units, which the cursor and the bounds are in.
+        float scale = rect.localScale.x;
+        Vector2 size = rect.sizeDelta * scale;
+        float gap = CursorGap * scale;
         Rect bounds = parent.rect;
-        float x = local.x + CursorGap;
-        float y = local.y - CursorGap;
+        float x = local.x + gap;
+        float y = local.y - gap;
         // Flip to the other side of the cursor rather than sliding, so the box never sits on top of
         // what it describes.
-        if (x + size.x > bounds.xMax) { x = local.x - CursorGap - size.x; }
-        if (y - size.y < bounds.yMin) { y = local.y + CursorGap + size.y; }
+        if (x + size.x > bounds.xMax) { x = local.x - gap - size.x; }
+        if (y - size.y < bounds.yMin) { y = local.y + gap + size.y; }
         rect.anchoredPosition = new Vector2(
             Mathf.Clamp(x, bounds.xMin, Mathf.Max(bounds.xMin, bounds.xMax - size.x)),
             Mathf.Clamp(y, Mathf.Min(bounds.yMax, bounds.yMin + size.y), bounds.yMax));

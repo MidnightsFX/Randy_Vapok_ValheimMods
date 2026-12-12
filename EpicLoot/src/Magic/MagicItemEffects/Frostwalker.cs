@@ -672,9 +672,12 @@ namespace EpicLoot.MagicItemEffects
 
         private readonly Dictionary<Vector2Int, Chunk> _chunks = new Dictionary<Vector2Int, Chunk>();
         private readonly Dictionary<Vector2Int, bool> _wetCells = new Dictionary<Vector2Int, bool>();
+        // NonSerialized: Jotunn's mock reference fixer warns about a Dictionary or Stack of Unity objects otherwise.
+        [System.NonSerialized]
         private readonly Dictionary<Player, Walker> _walkers = new Dictionary<Player, Walker>();
         private readonly List<Vector2Int> _melted = new List<Vector2Int>();
         private readonly List<Player> _gone = new List<Player>();
+        [System.NonSerialized]
         private readonly Stack<GameObject> _pool = new Stack<GameObject>();
         private float _chunkSize;
         private int _spawnBudget;

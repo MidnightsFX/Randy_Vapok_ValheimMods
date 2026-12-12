@@ -16,11 +16,6 @@ PrefabInstance:
         type: 3}
     - target: {fileID: 5550469526758701954, guid: 434945b336ef6334381688f8ea97f63c,
         type: 3}
-      propertyPath: m_itemData.m_variant
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 5550469526758701954, guid: 434945b336ef6334381688f8ea97f63c,
-        type: 3}
       propertyPath: m_itemData.m_shared.m_name
       value: $mod_epicloot_Epic $mod_epicloot_assets_shardstone
       objectReference: {fileID: 0}

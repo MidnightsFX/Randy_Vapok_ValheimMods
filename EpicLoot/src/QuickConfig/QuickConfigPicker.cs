@@ -58,7 +58,7 @@ internal static class QuickConfigPicker {
         overlay.AddComponent<ConfigUI.ConfigUIInputGuard>().Hold();
         overlay.transform.SetAsLastSibling();
 
-        Transform panel = QuickConfigUi.FindChild(overlay.transform, "Panel") ?? overlay.transform;
+        Transform panel = QuickConfigUi.ScaledPanel(overlay);
         TMP_Text titleText = QuickConfigUi.TextAt(panel, "Title");
         if (titleText != null) { titleText.text = QuickConfigureTool.L(title ?? ""); }
 
@@ -173,7 +173,7 @@ internal static class QuickConfigConfirm {
         overlay.AddComponent<ConfigUI.ConfigUIInputGuard>().Hold();
         overlay.transform.SetAsLastSibling();
 
-        Transform panel = QuickConfigUi.FindChild(overlay.transform, "Panel") ?? overlay.transform;
+        Transform panel = QuickConfigUi.ScaledPanel(overlay);
         TMP_Text titleText = QuickConfigUi.TextAt(panel, "Title");
         if (titleText != null) { titleText.text = QuickConfigureTool.L(title ?? ""); }
         TMP_Text bodyText = QuickConfigUi.TextAt(panel, "Body");
