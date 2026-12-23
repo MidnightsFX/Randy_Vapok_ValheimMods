@@ -15,7 +15,14 @@ namespace EquipmentAndQuickSlots {
     // PreventSimilarHotkeys.
     public static class PreventSimilarHotkeys {
         private static readonly HashSet<string> similarName = new HashSet<string>();
-        private static readonly HashSet<KeyCode> similarKeyCode = new HashSet<KeyCode>();
+        private static readonly Dictionary<KeyCode, HashSet<string>> similarKeyCode = new Dictionary<KeyCode, HashSet<string>>();
+
+        // Keys whose press used a quick slot item. The item may be gone right after (the last of a
+        // stack eaten), so "a slot with an item has this hotkey" stops being true while the key is
+        // still down; the press stays off limits to the game, the debugmode keys and console binds
+        // until it is let go.
+        private static readonly HashSet<KeyCode> claimedKeys = new HashSet<KeyCode>();
+
         private static bool _anyHotkeyDown;
         private static bool _anyHotkeyHeld;
 
@@ -51,6 +58,32 @@ namespace EquipmentAndQuickSlots {
                 }
 
                 return true;
+            } finally {
+                _skipPreventionDepth--;
+            }
+        }
+
+        internal static void ClaimUntilReleased(KeyCode key) => claimedKeys.Add(key);
+
+        private static bool IsClaimed(KeyCode key) => claimedKeys.Count > 0 && claimedKeys.Contains(key);
+
+        private static bool IsClaimed(string buttonName) {
+            foreach (KeyCode key in claimedKeys) {
+                if (similarKeyCode.TryGetValue(key, out HashSet<string> buttonNames) && buttonNames.Contains(buttonName))
+                    return true;
+            }
+
+            return false;
+        }
+
+        private static void DropReleasedClaims() {
+            if (claimedKeys.Count == 0)
+                return;
+
+            _skipPreventionDepth++;
+
+            try {
+                claimedKeys.RemoveWhere(key => !ZInput.GetKey(key));
             } finally {
                 _skipPreventionDepth--;
             }
@@ -111,12 +144,10 @@ namespace EquipmentAndQuickSlots {
                 if (mainKey == KeyCode.None)
                     continue;
 
-                similarKeyCode.Add(mainKey);
+                if (!pathToButtonNames.TryGetValue(ZInput.KeyCodeToPath(mainKey), out HashSet<string> buttonNames))
+                    buttonNames = new HashSet<string>();
 
-                string keyPath = ZInput.KeyCodeToPath(mainKey);
-                if (!pathToButtonNames.TryGetValue(keyPath, out HashSet<string> buttonNames))
-                    continue;
-
+                similarKeyCode[mainKey] = buttonNames;
                 similarName.UnionWith(buttonNames);
             }
 
@@ -231,7 +262,7 @@ namespace EquipmentAndQuickSlots {
                 skipCheck = false;
 
                 if (!skip && __result && similarName.Contains(name))
-                    __result = !IsAnyQuickSlotHotkeyDown(held);
+                    __result = !IsClaimed(name) && !IsAnyQuickSlotHotkeyDown(held);
             }
         }
 
@@ -257,8 +288,8 @@ namespace EquipmentAndQuickSlots {
                 checkForHeld = false;
                 skipCheck = false;
 
-                if (!SkipPrevention && !skip && __result && similarKeyCode.Contains(keyCode))
-                    __result = !IsAnyQuickSlotHotkeyDown(held);
+                if (!SkipPrevention && !skip && __result && similarKeyCode.ContainsKey(keyCode))
+                    __result = !IsClaimed(keyCode) && !IsAnyQuickSlotHotkeyDown(held);
             }
         }
 
@@ -269,7 +300,10 @@ namespace EquipmentAndQuickSlots {
                 yield return AccessTools.Method(typeof(ZInput), nameof(ZInput.InternalUpdateFixed));
             }
 
-            private static void Finalizer() => ResetHotkeyState();
+            private static void Finalizer() {
+                ResetHotkeyState();
+                DropReleasedClaims();
+            }
         }
 
         [HarmonyPatch]

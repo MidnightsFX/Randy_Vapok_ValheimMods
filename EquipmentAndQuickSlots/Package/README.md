@@ -13,7 +13,11 @@ and Trinket — plus up to six hotkeyable quick slots.
 * Existing 2.x characters are migrated automatically on first login. **Do not downgrade** to 2.x
   after saving under 3.0 — the automatic slot backup protects your items, but the old format is
   not written anymore.
-* Quick slot hotkeys no longer trigger vanilla actions on the same key.
+* Quick slot hotkeys no longer trigger vanilla actions, debug mode keys or console binds on the same
+  key while the slot holds an item. With the slot empty, or while the build menu is
+  open, the key does what it normally does.
+* The quick slot bar ends at the last slot that holds an item, and is hidden while they are all empty.
+  Turn off `Quick Slots / Hide empty quick slots` to always show every quick slot.
 * Quick slots work on a controller: hold LB and press the D-pad (Up, Right, Down, Left for quick
   slots 1–4). While a slot holds an item, its combo takes the D-pad press away from the game; with
   the slot empty, the press does what it normally does. Change the modifier and each slot's button

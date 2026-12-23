@@ -1,3 +1,7 @@
+**3.2.5**
+* Using the last item in a quick slot no longer also triggers the debug mode key or console bind on the same key.
+* The quick slot bar can now be set to always show every quick slot, even the empty ones.
+
 **3.2.4**
 * The main hotbar now also hides huge stack sizes set by mods, following the same setting as the quick slot bar.
 

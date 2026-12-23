@@ -23,7 +23,7 @@ namespace EquipmentAndQuickSlots {
     [BepInIncompatibility("com.bruce.valheim.comfyquickslots")]
     public class EquipmentAndQuickSlots : BaseUnityPlugin {
         public const string PluginId = "randyknapp.mods.equipmentandquickslots";
-        public const string Version = "3.2.4";
+        public const string Version = "3.2.5";
 
         public static Sprite PaperdollMale;
         public static Sprite PaperdollFemale;
@@ -71,8 +71,10 @@ namespace EquipmentAndQuickSlots {
                 return;
 
             foreach (var slot in Slots.slots) {
-                if (slot.IsHotkeySlot && slot.IsShortcutDownWithItem())
+                if (slot.IsHotkeySlot && slot.IsShortcutDownWithItem()) {
+                    PreventSimilarHotkeys.ClaimUntilReleased(slot.GetShortcut().MainKey);
                     player.UseItem(null, slot.Item, false);
+                }
             }
         }
 

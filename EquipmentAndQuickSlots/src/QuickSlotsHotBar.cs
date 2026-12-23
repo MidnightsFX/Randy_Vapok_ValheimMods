@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
+using System.Reflection.Emit;
 using HarmonyLib;
 using TMPro;
 using UnityEngine;
@@ -15,8 +16,7 @@ namespace EquipmentAndQuickSlots {
     // The on-screen quick slot bar: a clone of the vanilla HotKeyBar whose items come from the
     // quick slot cells. One controller drives both bars as a single gamepad navigation strip
     // (JoyHotbarLeft/Right walks off the end of one bar into the other, JoyHotbarUse uses the
-    // selection) — no transpilers, and the vanilla bar keeps stock behavior when the quick bar
-    // is inactive.
+    // selection), and the vanilla bar keeps stock behavior when the quick bar is inactive.
     public static class QuickSlotsHotBar {
         public const string vanillaBarName = "HotKeyBar";
         public const string barName = "QuickSlotsHotkeyBar";
@@ -182,9 +182,10 @@ namespace EquipmentAndQuickSlots {
             else if (joyHotbarRight && ++hotkeyBar.m_selected > hotkeyBar.m_elements.Count - 1)
                 ChangeActiveHotkeyBar(next: true);
             else if (joyHotbarUse) {
-                if (hotkeyBar == _quickBar)
-                    player.UseItem(player.GetInventory(), GetItemInSlot(hotkeyBar.m_selected), fromInventoryGui: false);
-                else
+                if (hotkeyBar == _quickBar) {
+                    if (GetItemInSlot(hotkeyBar.m_selected) is ItemDrop.ItemData item)
+                        player.UseItem(player.GetInventory(), item, fromInventoryGui: false);
+                } else
                     player.UseHotbarItem(hotkeyBar.m_selected + 1);
             }
         }
@@ -229,6 +230,29 @@ namespace EquipmentAndQuickSlots {
 
             [HarmonyFinalizer]
             private static void Finalizer() => inCall = false;
+        }
+
+        // Vanilla makes just enough elements to reach the last item, starting its count at 0.
+        // Starting at the slot count instead keeps the empty slots; elements added afterwards would
+        // be torn down again on every refresh, because vanilla compares the count.
+        [HarmonyPatch(typeof(HotkeyBar), nameof(HotkeyBar.UpdateIcons))]
+        private static class HotkeyBar_UpdateIcons_ShowEmptySlots {
+            private static int GetMinElementCount(HotkeyBar bar) =>
+                bar == _quickBar && !ValConfig.HideEmptyQuickSlots.Value ? ValConfig.QuickSlotCount.Value : 0;
+
+            private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions) {
+                CodeMatcher matcher = new CodeMatcher(instructions)
+                    .MatchStartForward(new CodeMatch(OpCodes.Ldc_I4_0), new CodeMatch(code => code.IsStloc()));
+                if (matcher.IsInvalid) {
+                    EquipmentAndQuickSlots.LogWarning("HotkeyBar.UpdateIcons has changed; empty quick slots stay hidden on the quick slot bar.");
+                    return matcher.InstructionEnumeration();
+                }
+
+                return matcher
+                    .SetAndAdvance(OpCodes.Ldarg_0, null)
+                    .Insert(new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(HotkeyBar_UpdateIcons_ShowEmptySlots), nameof(GetMinElementCount))))
+                    .InstructionEnumeration();
+            }
         }
 
         // Coins, the largest vanilla stack, hold 999, so only a stack size mod goes past this.

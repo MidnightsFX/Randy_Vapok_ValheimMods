@@ -11,6 +11,7 @@ namespace EquipmentAndQuickSlots {
         public static ConfigEntry<bool> ViewDebugSaveData;
         public static ConfigEntry<TextAnchor> QuickSlotsAnchor;
         public static ConfigEntry<Vector2> QuickSlotsPosition;
+        public static ConfigEntry<bool> HideEmptyQuickSlots;
         public static ConfigEntry<bool> ShowFavoriteMarks;
         public static ConfigEntry<StackSizeDisplay> HotbarStackSize;
         public static ConfigEntry<bool> PreventStackAll;
@@ -105,6 +106,9 @@ namespace EquipmentAndQuickSlots {
                 new ConfigDescription("The point on the HUD to anchor the Quick Slots bar. Changing this also changes the pivot of the Quick Slots to that corner.", null, new ConfigurationManagerAttributes { }));
             QuickSlotsPosition = Config.Bind("Quick Slots", "Quick Slots Position", new Vector2(216, 150),
                 new ConfigDescription("The position offset from the Quick Slots Anchor at which to place the Quick Slots.", null, new ConfigurationManagerAttributes { }));
+            HideEmptyQuickSlots = Config.Bind("Quick Slots", "Hide empty quick slots", true,
+                new ConfigDescription("Whether the quick slot bar on the HUD ends at the last slot that holds an item, which hides the whole bar while every quick slot is empty. Turn this off to always show every quick slot.", null, new ConfigurationManagerAttributes { }));
+            HideEmptyQuickSlots.SettingChanged += (_, _) => HotkeyBarRefreshGate.Invalidate();
             ShowFavoriteMarks = Config.Bind("Quick Slots", "Show favorite marks", true,
                 new ConfigDescription("When Item Favorite Framework is installed, items in the quick slots that you favorited or flagged as trash there show its star or trash mark on the quick slot bar.", null, new ConfigurationManagerAttributes { }));
             ShowFavoriteMarks.SettingChanged += (_, _) => HotkeyBarRefreshGate.Invalidate();
