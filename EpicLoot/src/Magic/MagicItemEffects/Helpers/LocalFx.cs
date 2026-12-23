@@ -8,6 +8,11 @@ namespace EpicLoot.MagicItemEffects
     // particles), then its ZNetView and ZSyncTransform are removed, which makes its TimedDestruction fall back to a plain
     // Destroy. A spawn is then a single Instantiate of that template. Particle systems mostly simulate in Local scaling,
     // which ignores the root's scale, so the template a scaled spawn uses has them switched to Hierarchy.
+    //
+    // Hits land inside animation events and physics callbacks, where Unity refuses DestroyImmediate on a component. So
+    // the template is stripped with Destroy, and a copy made before the end of that frame still has the components.
+    // A ZNetView that registered itself there would be destroyed later without ZNetScene knowing, and
+    // ZNetScene.RemoveObjects then throws every frame once the player leaves the area.
     internal static class LocalFx
     {
         private static GameObject _root;
@@ -24,7 +29,17 @@ namespace EpicLoot.MagicItemEffects
 
             bool scaled = !Mathf.Approximately(scale, 1f);
             GameObject template = GetTemplate(prefab, scaled, noCameraShake);
-            GameObject fx = Object.Instantiate(template, position, rotation, parent);
+            GameObject fx;
+            bool wasForceDisabled = ZNetView.m_forceDisableInit;
+            ZNetView.m_forceDisableInit = true;
+            try
+            {
+                fx = Object.Instantiate(template, position, rotation, parent);
+            }
+            finally
+            {
+                ZNetView.m_forceDisableInit = wasForceDisabled;
+            }
             if (scaled)
             {
                 fx.transform.localScale = template.transform.localScale * scale;
@@ -67,17 +82,18 @@ namespace EpicLoot.MagicItemEffects
 
             foreach (var sync in template.GetComponentsInChildren<ZSyncTransform>(true))
             {
-                Object.DestroyImmediate(sync);
+                Object.Destroy(sync);
             }
             foreach (var nview in template.GetComponentsInChildren<ZNetView>(true))
             {
-                Object.DestroyImmediate(nview);
+                Object.Destroy(nview);
             }
             if (noCameraShake)
             {
                 foreach (var shaker in template.GetComponentsInChildren<CamShaker>(true))
                 {
-                    Object.DestroyImmediate(shaker);
+                    shaker.enabled = false;
+                    Object.Destroy(shaker);
                 }
             }
             if (scaled)

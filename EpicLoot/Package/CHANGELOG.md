@@ -1,3 +1,7 @@
+**0.16.4**
+* Dying in the Hexen form no longer leaves your body standing beside your corpse.
+* Fixes an error after Offset Attack or Life Siphon triggered in a fight.
+
 **0.16.3**
 * Fixes log warnings about the shardstone's icon and the enchanting table
 * The Quick Configure panel now follows the game's GUI scale in a world, so it is no longer tiny on high resolution screens.

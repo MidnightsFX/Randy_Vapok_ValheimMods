@@ -60,6 +60,8 @@ namespace EpicLoot.MagicItemEffects
             Run(nameof(SniperVisuals), () => SniperVisuals.WarmupAtLoad(drawn));
             Run(nameof(SetVisuals), () => SetVisuals.WarmupAtLoad(drawn));
             Run(nameof(HomingWisp), () => HomingWisp.WarmupAtLoad(drawn));
+            Run(nameof(LifeSiphon), () => LifeSiphon.WarmupAtLoad(drawn));
+            Run(nameof(OffSetAttack), () => OffSetAttack.WarmupAtLoad(drawn));
             long assets = timer.ElapsedMilliseconds;
 
             int compiled = 0;

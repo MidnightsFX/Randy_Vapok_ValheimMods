@@ -176,6 +176,17 @@ namespace EpicLoot.MagicItemEffects
             }
         }
 
+        // World load (SetEffectWarmup): the drip's local copies, unscaled for a target of 0.5 m radius.
+        internal static void WarmupAtLoad(bool drawn)
+        {
+            if (drawn && ZNetScene.instance != null)
+            {
+                GameObject prefab = ZNetScene.instance.GetPrefab(AuraPrefab);
+                LocalFx.Prewarm(prefab, scaled: false);
+                LocalFx.Prewarm(prefab, scaled: true);
+            }
+        }
+
         private static void OnAuraRpc(Character target, long until)
         {
             if (target == null || target.IsDead() || (ZNet.instance != null && ZNet.instance.IsDedicated()))
@@ -221,9 +232,9 @@ namespace EpicLoot.MagicItemEffects
         }
 
         // Only the tar drops are kept, to keep the screen quiet in a fight: the hit spray, the cloud, the splashes and
-        // the flow (with the splats it stamps on the ground) all go, at once so the tint loop never sees them. The
-        // root's own system emits nothing and holds the rest, so it stays. Should an update rename the drops, nothing
-        // but the splats is taken, rather than leaving no aura at all.
+        // the flow (with the splats it stamps on the ground) all go. The root's own system emits nothing and holds the
+        // rest, so it stays. Should an update rename the drops, nothing but the splats is taken, rather than leaving no
+        // aura at all.
         private static void KeepOnlyDrops(GameObject fx)
         {
             Transform drops = fx.transform.Find(DropSystem);
@@ -243,23 +254,30 @@ namespace EpicLoot.MagicItemEffects
                 Transform child = fx.transform.GetChild(i);
                 if (child != drops && child.GetComponentInChildren<ParticleSystem>(true) != null)
                 {
-                    UnityEngine.Object.DestroyImmediate(child.gameObject);
+                    Remove(child.gameObject);
                 }
             }
         }
 
         // vfx_Tared's drops stamp a flat splat wherever they land: a ParticleDecal on the dripping system emits into a
-        // world-aligned decal system. Both go, the splat system at once so the tint loop never sees it.
+        // world-aligned decal system. Both go.
         private static void RemoveSplats(GameObject fx)
         {
             foreach (ParticleDecal decal in fx.GetComponentsInChildren<ParticleDecal>(true))
             {
                 if (decal.m_decalSystem != null && decal.m_decalSystem.transform.IsChildOf(fx.transform))
                 {
-                    UnityEngine.Object.DestroyImmediate(decal.m_decalSystem.gameObject);
+                    Remove(decal.m_decalSystem.gameObject);
                 }
-                UnityEngine.Object.DestroyImmediate(decal);
+                UnityEngine.Object.Destroy(decal);
             }
+        }
+
+        // The wearer's own melee hits get here inside an animation event, where Unity refuses DestroyImmediate.
+        private static void Remove(GameObject part)
+        {
+            part.SetActive(false);
+            UnityEngine.Object.Destroy(part);
         }
     }
 

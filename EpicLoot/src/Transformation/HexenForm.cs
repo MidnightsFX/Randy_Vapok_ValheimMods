@@ -256,7 +256,8 @@ public class HexenForm : MonoBehaviour
             footStep.m_animator = _savedFootStepAnimator;
         }
 
-        _savedVisual.SetActive(true);
+        // Dying in the form hides her body, and the player's own must then stay hidden beside the ragdoll.
+        _savedVisual.SetActive(_visual.activeSelf);
         Destroy(_visual);
         _visual = null;
         _forcedWeapon = null;
@@ -264,6 +265,39 @@ public class HexenForm : MonoBehaviour
 
         Active = false;
         ActiveForms.Remove(_player);
+        RestoreAnimatorState();
+    }
+
+    // Unity resets the parameters of an animator that was switched off. The game sets most of them again every tick,
+    // but these only when they change. "wakeup" starts out true, and left at that the player gets up from the ground as
+    // after logging in, unable to move until they stand.
+    private void RestoreAnimatorState()
+    {
+        _savedAnimator.SetBool("wakeup", false);
+        if (!string.IsNullOrEmpty(_player.m_emoteState)) _savedAnimator.SetBool("emote_" + _player.m_emoteState, true);
+        if (!_nview.IsOwner()) return;
+
+        var zanim = _player.m_zanim;
+        _player.SetupAnimationState();
+        zanim.SetBool(Humanoid.s_blocking, _player.m_internalBlockingState);
+        if (_player.m_attached) zanim.SetBool(_player.m_attachAnimation, true);
+
+        // The witch's animator lacks most of these parameters and reads them as 0, so ZSyncAnimation saw no change when
+        // one went back to 0 during the form and never told the other players.
+        var zdo = _nview.GetZDO();
+        foreach (var hash in zanim.m_boolHashes) SyncInt(zdo, hash, _savedAnimator.GetBool(hash) ? 1 : 0);
+        foreach (var hash in zanim.m_intHashes) SyncInt(zdo, hash, _savedAnimator.GetInteger(hash));
+        foreach (var hash in zanim.m_floatHashes)
+        {
+            var key = ZSyncAnimation.c_ZDOSalt + hash;
+            if (zdo.GetFloat(key, out _)) zdo.Set(key, _savedAnimator.GetFloat(hash));
+        }
+    }
+
+    private static void SyncInt(ZDO zdo, int hash, int value)
+    {
+        var key = ZSyncAnimation.c_ZDOSalt + hash;
+        if (zdo.GetInt(key, out _)) zdo.Set(key, value);
     }
 
     // Her attack items leave m_skillType at its Swords default, which vanilla reads for skill gain, damage

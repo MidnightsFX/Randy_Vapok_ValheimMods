@@ -30,6 +30,15 @@ public class OffSetAttack
         }
     }
 
+    // World load (SetEffectWarmup), after EpicLoot.ResolveAudioMixerMocks: the local copy the sfx plays from.
+    internal static void WarmupAtLoad(bool drawn)
+    {
+        if (drawn)
+        {
+            LocalFx.Prewarm(EpicAssets.OffSetSFX, scaled: false);
+        }
+    }
+
     // Called from SharedCharacterRpcDamagePatch's prefix, on the victim's owner. Hits with no attacker
     // (environment, damage over time) are not reduced.
     public static void ReduceIncomingHit(Character __instance, HitData hit)
