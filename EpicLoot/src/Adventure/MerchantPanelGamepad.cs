@@ -365,6 +365,12 @@ namespace EpicLoot.Adventure
             return headerA != null && headerB != null && headerA.parent == headerB.parent;
         }
 
+        /// <summary>Whether the right stick scrolls this tooltip: one of the focused list's rows, with no dialog up.</summary>
+        public bool ScrollsTooltip(UITooltip owner)
+        {
+            return IsFocused && owner != null && owner.transform.IsChildOf(_panel.transform) && !IsBlocked();
+        }
+
         private bool IsBlocked()
         {
             return (_panel.InputBlocker != null && _panel.InputBlocker.activeSelf) || AnyDialogOpen();

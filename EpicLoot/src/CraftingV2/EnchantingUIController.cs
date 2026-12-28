@@ -611,7 +611,7 @@ namespace EpicLoot.CraftingV2
         // Builds the "x% " prefix shown after the bullet for an available effect, representing the
         // weighted chance that effect is chosen on a single roll (SelectionWeight / total). Returns
         // empty when the display is disabled or the pool has no weight, leaving the line unchanged.
-        private static string GetSelectionChancePrefix(float selectionWeight, float totalSelectionWeight)
+        internal static string GetSelectionChancePrefix(float selectionWeight, float totalSelectionWeight)
         {
             if (!ELConfig.ShowEnchantSelectionChance.Value || totalSelectionWeight <= 0f)
             {

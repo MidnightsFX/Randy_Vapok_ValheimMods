@@ -1,4 +1,5 @@
-﻿using EpicLoot.Config;
+﻿using EpicLoot.Adventure;
+using EpicLoot.Config;
 using HarmonyLib;
 using Jotunn.Managers;
 using TMPro;
@@ -78,6 +79,25 @@ public static class TooltipBoxPatches
         }
 
         return checkedOwnerIsInventory;
+    }
+
+    // Elsewhere the right stick already scrolls something else, such as the enchanting table's lists.
+    internal static bool ScrollsWithGamepad(UITooltip owner)
+    {
+        return IsInventoryTooltip(owner) || MerchantPanel.Instance?.Gamepad?.ScrollsTooltip(owner) == true;
+    }
+
+    /// <returns>Whether this element's tooltip is showing and has more to show in the wheel's direction.</returns>
+    internal static bool CanScroll(UITooltip owner, float wheelDelta)
+    {
+        GameObject tooltip = UITooltip.m_tooltip;
+        if (owner == null || UITooltip.m_current != owner || tooltip == null || !tooltip.activeInHierarchy)
+        {
+            return false;
+        }
+
+        TooltipBox box = GetMainBox(tooltip);
+        return box != null && box.CanScroll(wheelDelta);
     }
 
     private static bool LeftToOverride(UITooltip owner)
@@ -480,6 +500,18 @@ internal class TooltipBox : MonoBehaviour
             : new Vector2(-1f, -1f);
     }
 
+    public bool CanScroll(float wheelDelta)
+    {
+        const float edge = 0.001f;
+        if (!Bind() || !scrollbar.gameObject.activeSelf)
+        {
+            return false;
+        }
+
+        float position = GetComponentInChildren<ScrollRect>().verticalNormalizedPosition;
+        return wheelDelta > 0f ? position < 1f - edge : position > edge;
+    }
+
     public void PlaceTopLeft(float left, float top, float scale)
     {
         box.position = new Vector3(left * scale, top * scale, box.position.z);
@@ -543,7 +575,7 @@ public class ScrollWheelHandler : MonoBehaviour
             return;
         }
 
-        if (ZInput.IsGamepadActive() && TooltipBoxPatches.IsInventoryTooltip(UITooltip.m_current))
+        if (ZInput.IsGamepadActive() && TooltipBoxPatches.ScrollsWithGamepad(UITooltip.m_current))
         {
             GamepadScroll.ApplyRightStickY(_scrollRect);
         }

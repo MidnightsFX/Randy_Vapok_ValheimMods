@@ -3,6 +3,7 @@ using EpicLoot.Biomes;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Newtonsoft.Json;
 using UnityEngine;
 
 namespace EpicLoot.Adventure
@@ -31,6 +32,8 @@ namespace EpicLoot.Adventure
                 Config.SecretStash.RollsPerRarity = Enumerable.Repeat(1, Rarities.Count).ToList();
             }
 
+            FillMissingRunestoneGambles(Config?.Gamble);
+
             // Every load path - first load, embedded-default fallback, file-watcher hot reload and the
             // server->client RPC - routes through here, so this is the only hook tempering costs need.
             TemperMan.ApplyConfig(Config?.Tempering);
@@ -49,6 +52,42 @@ namespace EpicLoot.Adventure
 
             Config.TreasureMap.UpdateBiomeList();
             EpicLoot.Log($"Updated/setup Adventure Data");
+        }
+
+        private static void FillMissingRunestoneGambles(GambleConfig gamble)
+        {
+            if (gamble == null)
+            {
+                return;
+            }
+
+            gamble.Runestones ??= new RunestoneGambleConfig();
+            var runestones = gamble.Runestones;
+            if (runestones.CostsByRarity?.Count > 0 && runestones.Categories?.Count > 0)
+            {
+                return;
+            }
+
+            try
+            {
+                var shipped = JsonConvert.DeserializeObject<AdventureDataConfig>(
+                    EpicLoot.ReadEmbeddedResourceFile("EpicLoot.config.adventuredata.json")).Gamble.Runestones;
+                if (!(runestones.CostsByRarity?.Count > 0))
+                {
+                    runestones.CostsByRarity = shipped.CostsByRarity;
+                }
+
+                if (!(runestones.Categories?.Count > 0))
+                {
+                    runestones.Categories = shipped.Categories;
+                }
+            }
+            catch (Exception e)
+            {
+                EpicLoot.LogWarning($"Could not read the shipped runestone gambles: {e.Message}");
+                runestones.CostsByRarity ??= new Dictionary<ItemRarity, Currencies>();
+                runestones.Categories ??= new List<RunestoneGambleCategory>();
+            }
         }
 
         public static AdventureDataConfig GetCFG()

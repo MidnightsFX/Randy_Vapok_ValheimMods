@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using EpicLoot.Biomes;
 using EpicLoot.Crafting;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Converters;
 
 namespace EpicLoot.Adventure
 {
@@ -73,6 +75,29 @@ namespace EpicLoot.Adventure
         public float GoldBountyGambleCoinsCost = 1.5f;
         public int GoldBountyGambleCost = 3;
         public List<SecretStashItemConfig> GambleCosts = new List<SecretStashItemConfig>();
+        public RunestoneGambleConfig Runestones = new RunestoneGambleConfig();
+    }
+
+    [Serializable]
+    public class RunestoneGambleCategory
+    {
+        public string Name;
+        // iteminfo.json types the effects have to fit; empty means any.
+        public List<string> ItemTypes = new List<string>();
+        // Narrows the item types to one skill: bows and crossbows share a type, as do both kinds of staff.
+        [JsonConverter(typeof(StringEnumConverter))]
+        public Skills.SkillType? Skill;
+        // Effect types on offer; empty means everything the item types can roll.
+        public List<string> Effects = new List<string>();
+    }
+
+    [Serializable]
+    public class RunestoneGambleConfig
+    {
+        public int CategoriesPerRarity = 1;
+        // Left empty and backfilled in AdventureDataManager.Initialize, for files that predate them.
+        public Dictionary<ItemRarity, Currencies> CostsByRarity = new Dictionary<ItemRarity, Currencies>();
+        public List<RunestoneGambleCategory> Categories = new List<RunestoneGambleCategory>();
     }
 
     [Serializable]

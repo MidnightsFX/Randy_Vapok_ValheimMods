@@ -129,6 +129,8 @@ internal class ELConfig {
     public static ConfigEntry<float> StarLootScaling;
     public static ConfigEntry<bool> DeferChestLootRoll;
     public static ConfigEntry<bool> RemovePurchasedGambles;
+    // Named Active... so it does not shadow the GamblingMode enum inside this class.
+    public static ConfigEntry<GamblingMode> ActiveGamblingMode;
 
     public static ConfigEntry<FirstRunMode> WelcomeWizardMode;
     /// <summary>The Welcome Wizard's line in the shared per-user first-run record. Never change it once shipped.</summary>
@@ -744,6 +746,13 @@ internal class ELConfig {
             "Toggles limiting bounties. Players unable to purchase if enabled and maximum bounty in-progress count is met");
         MaxInProgressBounties = BindServer(SectionAdventure, "Max Bounties Per Player", 5,
             "Max amount of in-progress bounties allowed per player.");
+        ActiveGamblingMode = BindServer(SectionAdventure, "Gambling Mode", GamblingMode.Items,
+            "Sets what Haldor's Gamble list offers.\n" +
+            "Items = gear of unknown or guaranteed rarity, limited by the player's progression.\n" +
+            "EnchantedRunestones = etched runestones of every rarity from the start, regardless of progression. " +
+            "Each refresh gives every rarity its own categories (chest, trinket, swords, blood magic...) and the " +
+            "runestone carries one random effect of its category. Categories and prices are under Gamble.Runestones in " +
+            "adventuredata.json.");
         RemovePurchasedGambles = BindServer(SectionAdventure, "Remove Purchased Gambles", false,
             "When true, buying a gamble item from Haldor takes that offer off the Gamble list for the rest of " +
             "the gamble refresh interval, so each offer can be taken once; the offer comes back next interval.\n" +
@@ -754,7 +763,8 @@ internal class ELConfig {
             "list and detail panel, the same way it is shown in your inventory.");
         ShowEnchantSelectionChance = BindServer(SectionInterface, "Show Enchant Selection Chance", false,
             "When true, the Enchant and Augment panels show the weighted chance that each available effect " +
-            "is selected on a single roll, displayed right after the bullet for each effect.");
+            "is selected on a single roll, displayed right after the bullet for each effect. Runestone gamble " +
+            "tooltips show it as well.");
         EffectRarityFlareMode = BindClient(SectionInterface, "Effect Rarity Flare", EffectRarityFlare.Animated,
             "Marks magic effects that are rare to roll, derived from each effect's SelectionWeight relative " +
             "to the median weight of every loaded effect -- no effect is singled out by name.\n" +
@@ -995,6 +1005,14 @@ internal class ELConfig {
             "Overwrites your core configuration with the mod default values on startup. THIS WILL DELETE ANY MODIFICATIONS TO THE CORE CONFIG.");
     }
 
+    // Only while the merchant is actually open -- rebuilding a hidden panel would
+    // instantiate every candidate ItemDrop for nothing, and it re-rolls on show anyway.
+    private static void RefreshOpenMerchant() {
+        if (MerchantPanel.Instance != null && MerchantPanel.Instance.gameObject.activeInHierarchy) {
+            MerchantPanel.Instance.RefreshAll();
+        }
+    }
+
     /// <summary>
     /// Subscribed after <see cref="ApplyPreviousConfigValues"/> so restoring a migrated value cannot push
     /// a UI refresh through before Awake has built the UI.
@@ -1009,13 +1027,8 @@ internal class ELConfig {
         TemperPanelPositionY.SettingChanged += (_, _) =>
             global::EpicLoot.TemperPanel.Instance?.ApplyConfiguredPosition();
         _adventureModeEnabled.SettingChanged += (_, _) => MinimapController.RefreshAdventurePinFilters();
-        RemovePurchasedGambles.SettingChanged += (_, _) => {
-            // Only while the merchant is actually open -- rebuilding a hidden panel would
-            // instantiate every candidate ItemDrop for nothing, and it re-rolls on show anyway.
-            if (MerchantPanel.Instance != null && MerchantPanel.Instance.gameObject.activeInHierarchy) {
-                MerchantPanel.Instance.RefreshAll();
-            }
-        };
+        RemovePurchasedGambles.SettingChanged += (_, _) => RefreshOpenMerchant();
+        ActiveGamblingMode.SettingChanged += (_, _) => RefreshOpenMerchant();
         UIAudioVolumeAdjustment.SettingChanged += (_, _) => EnchantingUIController.RefreshUIAudioLevels();
         EnchantingTableUpgradesActive.SettingChanged += (_, _) => EnchantingTableUI.UpdateUpgradeActivation();
         EnchantingTableActivatedTabs.SettingChanged += (_, _) => EnchantingTableUI.UpdateTabActivation();

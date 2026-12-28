@@ -6,7 +6,7 @@ using Random = System.Random;
 
 namespace EpicLoot.Adventure.Feature
 {
-    public class GambleAdventureFeature : AdventureFeature
+    public partial class GambleAdventureFeature : AdventureFeature
     {
         public override int RefreshInterval => AdventureDataManager.Config.Gamble.RefreshInterval;
 
@@ -25,6 +25,25 @@ namespace EpicLoot.Adventure.Feature
                 return new List<SecretStashItemInfo>();
             }
 
+            var results = ELConfig.ActiveGamblingMode.Value == GamblingMode.EnchantedRunestones
+                ? GetRunestoneGambles()
+                : GetItemGambles();
+
+            // Offers the player already took this interval drop out for the rest of it. Filtering
+            // after the roll rather than before it keeps the roll interval-deterministic: the list
+            // only ever shrinks, the remaining offers never shuffle or get replaced.
+            if (ELConfig.RemovePurchasedGambles.Value)
+            {
+                var saveData = player.GetAdventureSaveData();
+                var interval = GetCurrentInterval();
+                results.RemoveAll(x => saveData.HasPurchasedGamble(interval, GetGambleID(x)));
+            }
+
+            return results;
+        }
+
+        private List<SecretStashItemInfo> GetItemGambles()
+        {
             var random = GetRandom();
 
             List<SecretStashItemInfo> availableGambles = GetAvailableGambles(GetRandom(PoolStream));
@@ -87,19 +106,7 @@ namespace EpicLoot.Adventure.Feature
                 results.Add(config);
             }
 
-            results = SortListByRarity(results);
-
-            // Offers the player already took this interval drop out for the rest of it. Filtering
-            // after the roll rather than before it keeps the roll interval-deterministic: the list
-            // only ever shrinks, the remaining offers never shuffle or get replaced.
-            if (ELConfig.RemovePurchasedGambles.Value)
-            {
-                var saveData = player.GetAdventureSaveData();
-                var interval = GetCurrentInterval();
-                results.RemoveAll(x => saveData.HasPurchasedGamble(interval, GetGambleID(x)));
-            }
-
-            return results;
+            return SortListByRarity(results);
         }
 
         /// <summary>
@@ -112,6 +119,11 @@ namespace EpicLoot.Adventure.Feature
         /// </summary>
         public static string GetGambleID(SecretStashItemInfo itemInfo)
         {
+            if (itemInfo.IsRunestoneGamble)
+            {
+                return $"{itemInfo.ItemID}|{itemInfo.RunestoneCategory}";
+            }
+
             return itemInfo.GuaranteedRarity ? $"{itemInfo.ItemID}|{itemInfo.Rarity}" : itemInfo.ItemID;
         }
 
@@ -206,6 +218,11 @@ namespace EpicLoot.Adventure.Feature
 
         public ItemDrop.ItemData GenerateGambleItem(SecretStashItemInfo itemInfo)
         {
+            if (itemInfo.IsRunestoneGamble)
+            {
+                return GenerateRunestone(itemInfo);
+            }
+
             var gambleRarity = AdventureDataManager.Config.Gamble.GambleRarityChance;
             if (itemInfo.GuaranteedRarity)
             {
