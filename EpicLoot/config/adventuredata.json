@@ -258,7 +258,39 @@
       { "Item": "TrinketScaleStaminaDamage", "CoinsCost": 1200 },
       { "Item": "TrinketFlametalEitr",    "CoinsCost": 1500 },
       { "Item": "TrinketFlametalStaminaHealth", "CoinsCost": 1500 }
-    ]
+    ],
+    "Runestones": {
+      "CategoriesPerRarity": 1,
+      "CostsByRarity": {
+        "Magic": { "Coins": 75 },
+        "Rare": { "Coins": 125, "IronBountyTokens": 1 },
+        "Epic": { "Coins": 200, "IronBountyTokens": 2 },
+        "Legendary": { "Coins": 350, "GoldBountyTokens": 1 },
+        "Mythic": { "Coins": 600, "GoldBountyTokens": 2 },
+        "Ancient": { "Coins": 1000, "GoldBountyTokens": 3 }
+      },
+      "Categories": [
+        { "Name": "$mod_epicloot_itemtype_helmet", "ItemTypes": [ "HeadArmor" ] },
+        { "Name": "$mod_epicloot_itemtype_chest", "ItemTypes": [ "ChestArmor" ] },
+        { "Name": "$mod_epicloot_itemtype_legs", "ItemTypes": [ "LegsArmor" ] },
+        { "Name": "$mod_epicloot_itemtype_shoulder", "ItemTypes": [ "ShouldersArmor" ] },
+        { "Name": "$mod_epicloot_itemtype_trinket", "ItemTypes": [ "Trinket" ] },
+        { "Name": "$mod_epicloot_itemtype_utility", "ItemTypes": [ "Utility" ] },
+        { "Name": "$skill_swords", "ItemTypes": [ "Swords" ] },
+        { "Name": "$skill_axes", "ItemTypes": [ "Axes", "TwoHandAxes" ] },
+        { "Name": "$skill_knives", "ItemTypes": [ "Knives" ] },
+        { "Name": "$skill_clubs", "ItemTypes": [ "Clubs", "Sledges" ] },
+        { "Name": "$skill_polearms", "ItemTypes": [ "Polearms" ] },
+        { "Name": "$skill_spears", "ItemTypes": [ "Spears" ] },
+        { "Name": "$skill_unarmed", "ItemTypes": [ "Fists" ] },
+        { "Name": "$skill_bows", "ItemTypes": [ "Bows" ], "Skill": "Bows" },
+        { "Name": "$skill_crossbows", "ItemTypes": [ "Bows" ], "Skill": "Crossbows" },
+        { "Name": "$skill_elementalmagic", "ItemTypes": [ "Staffs" ], "Skill": "ElementalMagic" },
+        { "Name": "$skill_bloodmagic", "ItemTypes": [ "Staffs" ], "Skill": "BloodMagic" },
+        { "Name": "$skill_shields", "ItemTypes": [ "Bucklers", "RoundShields", "TowerShields" ] },
+        { "Name": "$skill_pickaxes", "ItemTypes": [ "Pickaxes" ] }
+      ]
+    }
   },
   "TreasureMap": { 
     "RefreshInterval": 7,

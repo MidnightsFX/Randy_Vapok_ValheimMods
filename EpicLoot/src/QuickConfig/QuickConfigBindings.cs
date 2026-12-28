@@ -300,6 +300,11 @@ internal static class QuickConfigBindings {
         UpgradeCosts();
 
         IntSlider("_andvaranautRange", ELConfig._andvaranautRange, "Andvaranaut Range", BindingScope.Server, 5, 100);
+        EnumChoice("ActiveGamblingMode", ELConfig.ActiveGamblingMode, "Gambling Mode", BindingScope.Server);
+        JsonInt("json:adventuredata:Gamble.Runestones.CategoriesPerRarity", "adventuredata.json", "Runestone Gambles Per Rarity", 1, 6,
+            () => AdventureDataManager.Config?.Gamble?.Runestones?.CategoriesPerRarity,
+            (root, value) => JsonConfigEdits.SetPath(root, "Gamble.Runestones.CategoriesPerRarity", value),
+            "How many categories the merchant offers for each rarity per refresh in the EnchantedRunestones gambling mode.");
         Toggle("RemovePurchasedGambles", ELConfig.RemovePurchasedGambles, "Remove Purchased Gambles", BindingScope.Server);
         JsonInt("json:adventuredata:SecretStash.RefreshInterval", "adventuredata.json", "Secret Stash Refresh (days)", 1, 30,
             () => AdventureDataManager.Config?.SecretStash?.RefreshInterval,

@@ -1469,6 +1469,8 @@
     "mod_epicloot_gamble_tooltip": "Pay a premium for a chance at a magic item!",
     "mod_epicloot_gamble_tooltip_chance": "Chance for:",
     "mod_epicloot_gamble_tooltip_nonmagic": "Non-magic",
+    "mod_epicloot_gamble_rune_name": "$1 Rune: $2",
+    "mod_epicloot_gamble_rune_tooltip": "Pay a premium for a runestone etched with one of these effects:",
     "mod_epicloot_merchant_abandonbounty": "Abandon Bounty",
     "mod_epicloot_merchant_abandonbountyconfirm": "Abandon Bounty?",
     "mod_epicloot_merchant_abandonbountydesc": "It may not be accepted again",

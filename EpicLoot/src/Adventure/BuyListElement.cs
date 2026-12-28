@@ -1,13 +1,15 @@
 ﻿using EpicLoot.Adventure.Feature;
+using EpicLoot.CraftingV2;
 using System;
 using System.Linq;
 using System.Text;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace EpicLoot.Adventure
 {
-    public class BuyListElement : BaseMerchantPanelListElement<SecretStashItemInfo>
+    public class BuyListElement : BaseMerchantPanelListElement<SecretStashItemInfo>, IScrollHandler
     {
         public Image Icon;
         public Image MagicBG;
@@ -52,6 +54,18 @@ namespace EpicLoot.Adventure
             {
                 Icon.material = iconMaterial;
                 MagicBG.material = iconMaterial;
+            }
+        }
+
+        /// <summary>
+        /// The wheel scrolls the open tooltip first and the list once the tooltip is at its end. A handler on
+        /// the row takes the event from the list's ScrollRect, so it has to be passed on.
+        /// </summary>
+        public void OnScroll(PointerEventData eventData)
+        {
+            if (!TooltipBoxPatches.CanScroll(Tooltip, eventData.scrollDelta.y))
+            {
+                ExecuteEvents.ExecuteHierarchy(transform.parent.gameObject, eventData, ExecuteEvents.scrollHandler);
             }
         }
 
@@ -155,14 +169,44 @@ namespace EpicLoot.Adventure
             var color = canAfford ?
                 (ItemInfo.GuaranteedRarity ? EpicLoot.GetRarityColor(ItemInfo.Rarity) : "white") :
                 "#808080ff";
+            if (ItemInfo.IsRunestoneGamble)
+            {
+                var runeName = Localization.instance.Localize("$mod_epicloot_gamble_rune_name",
+                    EpicLoot.GetRarityDisplayName(ItemInfo.Rarity), ItemInfo.RunestoneCategory);
+                return Localization.instance.Localize($"<color={color}>{runeName}</color>");
+            }
+
             var rarityDisplay = ItemInfo.GuaranteedRarity ?
                 EpicLoot.GetRarityDisplayName(ItemInfo.Rarity) :
                 "$mod_epicloot_merchant_unknown";
             return Localization.instance.Localize($"<color={color}>{rarityDisplay} {ItemInfo.Item.m_shared.m_name}</color>");
         }
 
+        private string GetRunestoneGambleTooltip()
+        {
+            var effects = ItemInfo.RunestoneEffects;
+            var totalWeight = effects.Sum(x => x.SelectionWeight);
+            var lines = effects.Select(x =>
+                EnchantingUIController.GetSelectionChancePrefix(x.SelectionWeight, totalWeight) +
+                MagicEffectRarity.Decorate(x, MagicItem.GetEffectTextRange(x, x.GetValuesForRarity(ItemInfo.Rarity)), false));
+
+            _sb.Clear();
+            _sb.AppendLine("$mod_epicloot_gamble_rune_tooltip");
+            _sb.AppendLine();
+            _sb.Append($"<color={EpicLoot.GetRarityColor(ItemInfo.Rarity)}>");
+            _sb.Append(string.Join("\n", lines));
+            _sb.Append("</color>");
+
+            return Localization.instance.Localize(_sb.ToString());
+        }
+
         private string GetGambleTooltip()
         {
+            if (ItemInfo.IsRunestoneGamble)
+            {
+                return GetRunestoneGambleTooltip();
+            }
+
             _sb.Clear();
 
             _sb.AppendLine(Localization.instance.Localize("$mod_epicloot_gamble_tooltip"));

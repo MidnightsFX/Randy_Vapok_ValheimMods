@@ -14,6 +14,10 @@ namespace EpicLoot.Adventure.Feature
         public bool IsGamble;
         public bool GuaranteedRarity;
         public ItemRarity Rarity;
+        public string RunestoneCategory;
+        public List<MagicItemEffectDefinition> RunestoneEffects;
+
+        public bool IsRunestoneGamble => RunestoneEffects != null;
 
         public SecretStashItemInfo(string itemId, ItemDrop.ItemData item, Currencies cost, bool isGamble = false)
         {
