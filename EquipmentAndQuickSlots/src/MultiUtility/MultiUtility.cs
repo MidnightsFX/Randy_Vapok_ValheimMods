@@ -141,7 +141,7 @@ namespace EquipmentAndQuickSlots.src.MultiUtility {
         // but leave it worn, and a lowered server limit has to actually take the bonus away.
         internal static void OnUtilitySlotCountChanged() {
             Player player = Player.m_localPlayer;
-            if (player == null || owner != player) {
+            if (player == null || owner != player || IsLeavingWorld) {
                 EpicLootCompat.InvalidateEffectCache();
                 return;
             }

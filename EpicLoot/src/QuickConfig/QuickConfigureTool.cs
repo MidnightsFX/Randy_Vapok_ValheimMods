@@ -158,10 +158,10 @@ internal static class QuickConfigureTool {
             ELConfig.WelcomeWizardMode, ConfigUIStartupPopups.OrderWelcome + 10, OpenWelcomeWizard, () => IsOpen);
     }
 
-    // Declines when the panel is already up: someone reached it through Mod Config while this waited
-    // its turn.
+    // Declines when the player turned Quick Configure off, or when the panel is already up: someone
+    // reached it through Mod Config while this waited its turn.
     private static bool OpenWelcomeWizard() {
-        if (IsOpen) { return false; }
+        if (IsOpen || ELConfig.ShowQuickConfigButton.Value == false) { return false; }
         OpenPanel(tutorial: true);
         return IsOpen;
     }

@@ -29,7 +29,9 @@ internal static void ApplyRegistration() {
 ```
 
 Call `Init()` from `Awake`. Wire `ShowQuickConfigButton.SettingChanged` to `ApplyRegistration` so the
-entry can be turned off without a restart. With exactly one mod registered the button opens that panel
+entry can be turned off without a restart. Off means off: a first-run popup that opens the panel must
+decline while the setting is off (see [First-run record](#first-run-record)). The button itself disappears
+when no mod has an entry left. With exactly one mod registered the button opens that panel
 directly instead of showing a one-item list.
 
 The button is visible **only to a host or a server admin** — a remote non-admin's edits would be
@@ -196,6 +198,10 @@ ConfigUIFirstRun.MarkSeen("MyMod", 1);
 
 `ShowNextLaunch` is spent when the popup **opens**, not when it closes, so a popup that itself offers
 "show this again next launch" keeps that choice. A mod with no popup does none of this.
+
+When `open` shows the mod's config panel, return false from it while `ShowQuickConfigButton` is off. A
+declined popup is not marked seen and keeps its `ShowNextLaunch`, so it still shows once the setting is
+back on.
 
 Every read and write opens the file afresh rather than holding it for the session: the user may delete
 it while the game runs, and a held instance would write every other mod's line back into it. The record

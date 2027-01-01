@@ -25,6 +25,9 @@ Quick Configure panel. Want to make changes to the mods config but don't want to
 The quick config is the way to do that. It lets you easily adjust balance, tune effects or change 
 the mod to your liking.
 
+To disable it, turn off `Show Quick Configure Button` in the mod's config. Each mod in the **Mod Config**
+list has its own setting, and the button goes away once no mod is left in it.
+
 ## Documentation
 
 For more information please see the [wiki on thunderstore](https://thunderstore.io/c/valheim/p/RandyKnapp/EpicLoot/wiki/).

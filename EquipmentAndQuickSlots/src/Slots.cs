@@ -201,6 +201,13 @@ namespace EquipmentAndQuickSlots {
         public static PlayerProfile CurrentPlayerProfile => Game.instance?.GetPlayerProfile() ?? FejdStartup.instance?.m_profiles[FejdStartup.instance.m_profileIndex];
         public static Player CurrentPlayer => Player.m_localPlayer ?? loadedPlayer;
         public static Inventory PlayerInventory => CurrentPlayer?.GetInventory();
+
+        // On logout and quit Jotunn puts the local values of the synced settings back while the world
+        // scene is being destroyed: the player can still be there with Game, MessageHud and the rest
+        // already gone, so touching the inventory throws in vanilla's change handlers. The character is
+        // saved by then, and the next Player.Awake lays the slot cells out again.
+        internal static bool IsLeavingWorld => Player.m_localPlayer && (!Game.instance || Game.instance.IsShuttingDown());
+
         public static int InventoryWidth => PlayerInventory != null ? PlayerInventory.GetWidth() : VanillaInventoryWidth;
         public static int FullHeight => VisibleRows + HiddenRows;
         public static int InventorySizeVisible => VisibleRows * InventoryWidth;
@@ -269,6 +276,9 @@ namespace EquipmentAndQuickSlots {
         // doesn't belong in is moved back into the visible grid (or a free slot) — never dropped,
         // never lost.
         internal static void OnVisibleRowsChanged() {
+            if (IsLeavingWorld)
+                return;
+
             Inventory inventory = PlayerInventory;
             if (inventory == null) {
                 UpdateSlotsGridPosition();
@@ -322,7 +332,7 @@ namespace EquipmentAndQuickSlots {
         // inventory open -- residents of deactivated cells would otherwise be invisible while
         // still occupying space (GetEmptySlots over-reports and auto-pickup can overfill).
         internal static void OnSlotActivationChanged() {
-            if (PlayerInventory == null)
+            if (PlayerInventory == null || IsLeavingWorld)
                 return;
 
             ClearCachedItems();

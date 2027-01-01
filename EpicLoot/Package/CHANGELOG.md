@@ -1,3 +1,6 @@
+**0.16.5**
+* Turning off the Quick Configure button now also stops the welcome wizard from opening by itself.
+
 **0.16.4**
 * Dying in the Hexen form no longer leaves your body standing beside your corpse.
 * Fixes an error after Offset Attack or Life Siphon triggered in a fight.

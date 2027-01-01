@@ -830,8 +830,9 @@ internal class ELConfig {
         ShowQuickConfigButton = BindClient(SectionInterface, "Show Quick Configure Button", true,
             "Lists Epic Loot in the shared Mod Config button on the main menu and the pause menu, which " +
             "opens the Quick Configure panel: a paged editor over the settings most worlds change, " +
-            "including a few values from the JSON configs. Turn off to hide the entry; the panel can " +
-            "still be reached by other mods' launchers if they offer it. Applies without a restart.");
+            "including a few values from the JSON configs. Turn off to disable Quick Configure in this " +
+            "profile: Epic Loot leaves the list, and the welcome wizard no longer opens by itself. The " +
+            "Mod Config button goes away once no mod is listed in it. Applies without a restart.");
         ShowAdvancedQuickConfigPages = BindClient(SectionInterface, "Show Advanced Quick Configure Pages", false,
             "Whether the Quick Configure panel shows every page or only the Balance page (after the welcome " +
             "page in first-time setup). The Show Advanced Configs and Hide Advanced Configs buttons on the " +
@@ -983,8 +984,8 @@ internal class ELConfig {
             "(balance preset, drop mix, features, and every other page). Auto opens it once per user: whether " +
             "you have seen it is shared by every mod manager profile, in ModQuickConfig/FirstRun.cfg next to " +
             "your Valheim saves. ShowNextLaunch opens it on the next launch and then goes back to Auto. Never " +
-            "stops it opening by itself in this profile. The panel can be reopened any time from the Mod Config " +
-            "button on the main or pause menu.");
+            "stops it opening by itself in this profile, and so does turning off Show Quick Configure Button. " +
+            "The panel can be reopened any time from the Mod Config button on the main or pause menu.");
         VerifyPenaltyScalingCache = BindClient(SectionDebug, "Verify Penalty Scaling Cache", false,
             "Recomputes the movement-penalty measurement on every read and logs any disagreement with the " +
             "per-step cached value. Costs a full status-effect speed pass per read -- for diagnosing a " +
